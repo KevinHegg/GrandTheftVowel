@@ -539,17 +539,26 @@ for(let i=0;i<1200;i++){
 }
 reset()
 console.log('Passed daily steering, braking and slow motion at 30/60/90/120 Hz, jitter, stall recovery, pause and reset.')
-// Drive the real mixer update with a controllable audio clock.
+// Check both outputs against a controlled clock, even with audio unavailable.
 reset();start()
-const pulses=[],originalSound=sound
+const pulses=[],flashes=[],originalSound=sound
+let beatTime=0,lit=false
+$('fuel').parentElement.animate=(frames,options)=>{
+ assert.ok(options.duration<320)
+ flashes.push({time:beatTime,peak:frames[0]})
+ lit=true
+ return {cancel(){lit=false}}
+}
 sound=(hz,end,duration,volume)=>pulses.push({hz,volume})
 const param={setTargetAtTime(){}},channel={gain:param,frequency:param}
-mixer={master:channel,motor:channel,engine:channel,street:channel,air:channel,filter:channel,active:false,last:-1,lastPulse:-Infinity}
+mixer={master:channel,motor:channel,engine:channel,street:channel,air:channel,filter:channel,active:false,last:-1}
 audio={currentTime:0};on=true
-function checkPulse(dt,level,expected){
- audio.currentTime+=dt
- remaining=level;updateAudio()
+function checkPulse(dt,level,expected,visual=expected){
+ beatTime+=dt
+ if(audio)audio.currentTime+=dt
+ remaining=level;updateAudio(beatTime*1000)
  assert.equal(pulses.length,expected)
+ assert.equal(flashes.length,visual)
 }
 checkPulse(0,12.01,0)
 checkPulse(.1,12,1)
@@ -562,20 +571,31 @@ checkPulse(.41,1,4)
 assert.ok(pulses[0].hz<pulses[2].hz&&pulses[2].hz<pulses[3].hz)
 assert.ok(pulses[0].volume<pulses[3].volume)
 checkPulse(0,1,4)
-checkPulse(2,15,4)
+checkPulse(2,15,4);assert.equal(lit,false)
 checkPulse(.01,12,5)
 checkPulse(5,2,6)
 checkPulse(0,2,6)
-on=false;checkPulse(2,2,6)
-on=true;portrait=true;checkPulse(2,2,6)
-portrait=false;$('modal').open=true;checkPulse(2,2,6)
-$('modal').open=false;$('crews').open=true;checkPulse(2,2,6)
-$('crews').open=false;document.hidden=true;checkPulse(2,2,6)
-document.hidden=false;checkPulse(.1,2,7)
-stage='air';checkPulse(2,9,7)
-stage='dive';checkPulse(2,3,7)
-stage='road';checkPulse(2,0,7)
-state='end';checkPulse(2,1,7)
+on=false;checkPulse(2,2,6,7)
+on=true;checkPulse(.1,2,6,7) // Unmuting between beats must not retrigger either one.
+portrait=true;checkPulse(2,2,6,7);assert.equal(lit,false)
+portrait=false;$('modal').open=true;checkPulse(2,2,6,7)
+$('modal').open=false;$('crews').open=true;checkPulse(2,2,6,7)
+$('crews').open=false;document.hidden=true;checkPulse(2,2,6,7)
+document.hidden=false;checkPulse(.1,2,7,8)
+stage='air';checkPulse(2,9,7,8);assert.equal(lit,false)
+stage='dive';checkPulse(2,3,7,8)
+stage='road';checkPulse(2,0,7,8)
+state='end';checkPulse(2,1,7,8)
+state='run';audio=mixer=undefined;on=false
+checkPulse(.1,12,7,9)
+checkPulse(.6,11,7,9)
+checkPulse(.6,11,7,10)
+assert.ok(flashes[9].peak.transform)
+reduceMotion.matches=true
+checkPulse(.45,1,7,11)
+assert.equal(flashes[10].peak.transform,undefined)
+assert.ok(flashes[10].peak.backgroundColor)
+checkPulse(0,14,7,11);assert.equal(lit,false)
 sound=originalSound;mixer=audio=undefined;on=false
-console.log('Passed low-fuel onset, tempo, pitch, refill, stalled frames, mute, pause, crew, portrait, takeoff and game over.')
+console.log('Passed synchronized gauge and sound, silent startup, reduced motion, refill, stall, pause, portrait, takeoff and game over.')
 `)

@@ -36,7 +36,7 @@ function buildMixer(context){
   traffic.connect(fade);traffic.start()
   fade.gain.setTargetAtTime(1,context.currentTime,.28)
  }).catch(()=>{}) // Engine and tire noise still work offline.
- return {master,engine,motor,street,air,filter,active:false,last:-1,lastPulse:-Infinity}
+ return {master,engine,motor,street,air,filter,active:false,last:-1}
 }
 function unlock(){
  if(!on)return
@@ -65,28 +65,39 @@ function driveMix(speed,rate,phase,slow,held,charge){
   cutoff:water?110+230*charge:jump?1720:480+670*cruising
  }
 }
-// Use the audio clock for the beat and actual tank level for urgency. Never
-// queue future pulses that could outlive a refill, pause or bridge jump.
-function fuelPulse(m,now){
- if(!m.active||launched()||remaining<=0||remaining>LOW_FUEL){
-  m.lastPulse=-Infinity
+// A shared beat must work even when sound is off and no AudioContext exists.
+let lastPulse=-Infinity,gaugePulse
+const reduceMotion=window.matchMedia('(prefers-reduced-motion: reduce)')
+function fuelPulse(playing,now){
+ if(!playing||launched()||remaining<=0||remaining>LOW_FUEL){
+  lastPulse=-Infinity
+  gaugePulse?.cancel()
+  gaugePulse=null
   return
  }
  const urgency=1-remaining/LOW_FUEL
- if(now-m.lastPulse<1.2-.88*urgency)return
- m.lastPulse=now
- const pitch=440+360*urgency
- sound(pitch,pitch*.65,.14,.052+.024*urgency)
+ if(now-lastPulse<1.2-.88*urgency)return
+ lastPulse=now
+ const highlight={
+  color:'#fff4c7',backgroundColor:'#982d34',borderColor:'#ffdd85',
+  boxShadow:'0 0 0 2px #ff9b62, 0 0 15px #ff542caa'
+ }
+ if(!reduceMotion.matches)highlight.transform='scale(1.045)'
+ gaugePulse=$('fuel').parentElement.animate?.([highlight,{}],{duration:240,easing:'ease-out'})
+ if(mixer?.active&&on){
+  const pitch=440+360*urgency
+  sound(pitch,pitch*.65,.14,.052+.024*urgency)
+ }
 }
-function updateAudio(){
- if(!mixer)return
- const m=mixer,now=audio.currentTime
- const active=on&&state==='run'&&!portrait&&!document.hidden&&!$('modal').open&&!$('challenge').open&&!$('crews').open
- if(active!==m.active){
+function updateAudio(timeMs=performance.now()){
+ const playing=state==='run'&&!portrait&&!document.hidden&&!$('modal').open&&!$('challenge').open&&!$('crews').open
+ const m=mixer,active=playing&&on,now=audio?.currentTime
+ if(m&&active!==m.active){
   m.active=active;m.last=-1
   m.master.gain.setTargetAtTime(active?1:0,now,active?.026:.009)
  }
- fuelPulse(m,now)
+ fuelPulse(playing,timeMs/1000)
+ if(!m)return
  if(!active||now-m.last<.033)return
  m.last=now
  const mix=driveMix(car.speed,pace,stage,motion,signHold>0,clamp(remaining/DIVE,0,1))

@@ -37,7 +37,7 @@ The random letter bag contains 12 vowels in 46 letters. Both trays start empty. 
 
 ## Sound
 
-Audio begins with play. Traffic continues through slow motion. The engine follows the car’s speed and dips toward idle during sign taps. At 12 seconds of fuel, the gauge turns red and a pulse starts. It gets faster and higher as the tank empties. Refuel above 12 seconds or jump the bridge to silence it. On the bridge, traffic fades into wind. At splashdown, a muffled underwater wash fades out with the battery. The speaker button mutes all game audio and remembers your choice on this device.
+Audio begins with play. Traffic continues through slow motion. The engine follows the car’s speed and dips toward idle during sign taps. At 12 seconds of fuel, the gauge turns red and pulses in time with the warning tone. The beat speeds up and the pitch rises as the tank empties. The gauge still pulses on mute. Refuel above 12 seconds or jump the bridge to stop the warning. On the bridge, traffic fades into wind. At splashdown, a muffled underwater wash fades out with the battery. The speaker button mutes all game audio and remembers your choice on this device.
 
 ## The bridge
 

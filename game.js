@@ -905,7 +905,7 @@ const cards=[
  ['Build a word','Both rows keep their gaps. Pickups fill BIN from the left. Tap to fill the first gap in the other row. Drag to place or swap tiles.'],
  ['Slow motion','Moving tiles slows the road and fuel use to a quarter of your chosen pace. Keep arranging to extend it. Drive or bank to return to speed.'],
  ['Wildcards','★ stands for one letter in its current spot and scores zero. Bank turns green and shows a matching word and its points.'],
- ['Fill your tank','A pulse speeds up below '+LOW_FUEL+' seconds. Flick a tile out or clear a row for one second per point, up to 60. Undo reverses a clear.'],
+ ['Fill your tank','At '+LOW_FUEL+' seconds the gauge pulses, even on mute. Flick a tile out or clear a row for one second per point, up to 60. Undo reverses a clear.'],
  ['Bank your points','Bank checks WORD first, then BIN, from left to right. Leave gaps between words. Tap once per highlighted word. Try shooting JAZZ in order!'],
  ['Drop a bomb','The pink bomb grabs up to three nearby letters. It only fills empty bin spaces. Bank a word to reload.'],
  ['Jump the bridge','Reach 400 m before the tank runs dry. Tap the flying letters. Your score, tiles and slow motion carry over.'],
