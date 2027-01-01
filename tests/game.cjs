@@ -539,4 +539,43 @@ for(let i=0;i<1200;i++){
 }
 reset()
 console.log('Passed daily steering, braking and slow motion at 30/60/90/120 Hz, jitter, stall recovery, pause and reset.')
+// Drive the real mixer update with a controllable audio clock.
+reset();start()
+const pulses=[],originalSound=sound
+sound=(hz,end,duration,volume)=>pulses.push({hz,volume})
+const param={setTargetAtTime(){}},channel={gain:param,frequency:param}
+mixer={master:channel,motor:channel,engine:channel,street:channel,air:channel,filter:channel,active:false,last:-1,lastPulse:-Infinity}
+audio={currentTime:0};on=true
+function checkPulse(dt,level,expected){
+ audio.currentTime+=dt
+ remaining=level;updateAudio()
+ assert.equal(pulses.length,expected)
+}
+checkPulse(0,12.01,0)
+checkPulse(.1,12,1)
+checkPulse(.99,11,1)
+checkPulse(.2,11,2)
+stage='bridge'
+checkPulse(.5,6,2)
+checkPulse(.3,6,3)
+checkPulse(.41,1,4)
+assert.ok(pulses[0].hz<pulses[2].hz&&pulses[2].hz<pulses[3].hz)
+assert.ok(pulses[0].volume<pulses[3].volume)
+checkPulse(0,1,4)
+checkPulse(2,15,4)
+checkPulse(.01,12,5)
+checkPulse(5,2,6)
+checkPulse(0,2,6)
+on=false;checkPulse(2,2,6)
+on=true;portrait=true;checkPulse(2,2,6)
+portrait=false;$('modal').open=true;checkPulse(2,2,6)
+$('modal').open=false;$('crews').open=true;checkPulse(2,2,6)
+$('crews').open=false;document.hidden=true;checkPulse(2,2,6)
+document.hidden=false;checkPulse(.1,2,7)
+stage='air';checkPulse(2,9,7)
+stage='dive';checkPulse(2,3,7)
+stage='road';checkPulse(2,0,7)
+state='end';checkPulse(2,1,7)
+sound=originalSound;mixer=audio=undefined;on=false
+console.log('Passed low-fuel onset, tempo, pitch, refill, stalled frames, mute, pause, crew, portrait, takeoff and game over.')
 `)

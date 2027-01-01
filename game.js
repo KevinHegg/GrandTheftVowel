@@ -99,7 +99,7 @@ function reset(day=dailyDay){
  clearInput();toast('',0);showRack();hud();$('hint').textContent='DRAG TO STEER\nTAP TO FIRE'
 }
 function start(){if(state==='ready'){if(dailyDay&&dailyDay!==easternDay())reset(easternDay());state='run';$('hint').textContent=''}unlock()}
-const CAP=60, BIN=6, WORD=9
+const CAP=60, LOW_FUEL=12, BIN=6, WORD=9
 let drag=null,drive=null,bombReady=true,portrait=false,storedDialog=false,cardIndex=0
 const narrow=window.matchMedia('(orientation: portrait)')
 function hud(){
@@ -108,7 +108,7 @@ function hud(){
  $('gas').style.width=min(100,100*remaining/(launched()?FLIGHT+DIVE:CAP))+'%'
  $('fuel').parentElement.classList.toggle('timer',launched())
  $('fuel').parentElement.classList.toggle('battery',stage==='dive')
- $('fuel').parentElement.classList.toggle('low',level<=(launched()?4:12))
+ $('fuel').parentElement.classList.toggle('low',level<=(launched()?4:LOW_FUEL))
  $('score').textContent=String(score).padStart(4,'0')
  $('bomb').classList.toggle('spent',!bombReady)
  $('bomb').setAttribute('aria-label',bombReady?'Bomb, collect up to three letters':'Bomb empty, bank a word to reload')
@@ -905,7 +905,7 @@ const cards=[
  ['Build a word','Both rows keep their gaps. Pickups fill BIN from the left. Tap to fill the first gap in the other row. Drag to place or swap tiles.'],
  ['Slow motion','Moving tiles slows the road and fuel use to a quarter of your chosen pace. Keep arranging to extend it. Drive or bank to return to speed.'],
  ['Wildcards','★ stands for one letter in its current spot and scores zero. Bank turns green and shows a matching word and its points.'],
- ['Fill your tank','Flick a tile out or clear a row to earn one second per point, up to 60. Undo briefly restores a cleared row and takes back the fuel.'],
+ ['Fill your tank','A pulse speeds up below '+LOW_FUEL+' seconds. Flick a tile out or clear a row for one second per point, up to 60. Undo reverses a clear.'],
  ['Bank your points','Bank checks WORD first, then BIN, from left to right. Leave gaps between words. Tap once per highlighted word. Try shooting JAZZ in order!'],
  ['Drop a bomb','The pink bomb grabs up to three nearby letters. It only fills empty bin spaces. Bank a word to reload.'],
  ['Jump the bridge','Reach 400 m before the tank runs dry. Tap the flying letters. Your score, tiles and slow motion carry over.'],
