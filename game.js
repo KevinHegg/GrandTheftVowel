@@ -1,0 +1,636 @@
+'use strict';
+const teal=['#19c6ca','#92fff0','#087891'],paints=[['#fa3860','#ff9978','#af1c51'],['#ffb027','#fff580','#d35a23'],['#a165fc','#f091ff','#65329d']]
+const car={},held=new Map(),keyset=new Set(),pool='AAAABCDEEEFGHIIIIJKLMNNOOOPQRSTTUUUVWXYZ**'
+let nextCross,nextShop,booms=[],state,remaining,distance,clock=0,carTime,score,best=0,log,rack,chosen,deck,targets,shots,fx,streak,aim,aiming,turret,kick,serial,spawn,ammo,cool,reload,shake,flash,audio,on=true,messageUntil=0
+try{best=Number(localStorage.getItem('gtv-best-v1'))||0}catch{}
+const paces=[['Scenic',.32],['Cruise',.5],['Fast',1]]
+let pace=.5
+try{const saved=Number(localStorage.getItem('gtv-road-pace'));if(paces.some(p=>p[1]===saved))pace=saved}catch{}
+// Slow road time, fuel use and ambient animation while the player works on tiles.
+// Pointer tracking, steering and the cannon stay responsive.
+const SPELL_SECONDS=4, SPELL_RATE=.25
+let spelling=0,motion=1
+function worldRate(){return pace*motion}
+function focusWord(){
+ spelling=SPELL_SECONDS
+ $('focusMode').hidden=false
+ $('focusBar').style.transform='scaleX(1)'
+}
+function exitWord(){
+ spelling=0
+ $('focusMode').hidden=true
+}
+function advancePace(dt){
+ if(spelling>0&&!drag){
+  spelling=max(0,spelling-dt)
+  if(!spelling)exitWord()
+ }
+ const target=spelling?SPELL_RATE:1
+ motion+=(target-motion)*(1-Math.exp(-dt*(spelling?19:8)))
+ if(abs(motion-target)<.0001)motion=target
+}
+
+function sound(f,end,dur,volume=.04,wave='triangle'){
+ if(!on||!audio)return
+ let o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime
+ o.type=wave;o.frequency.value=f;o.frequency.exponentialRampToValueAtTime(end,t+dur)
+ g.gain.value=volume;g.gain.exponentialRampToValueAtTime(.0001,t+dur)
+ o.connect(g);g.connect(audio.destination);o.start();o.stop(t+dur)
+}
+function unlock(){if(!on)return;try{if(!audio)audio=new AudioContext();if(audio.state==='suspended')audio.resume()}catch{}}
+function toast(t,ms=1400){$('message').textContent=t;messageUntil=performance.now()+ms}
+function target(x,z,type,char,y,id=++serial){
+ return {id,x,z,type,char,y,hit:false,v:type=='car'?6.5+rnd(id)*2.7:type=='runner'?2.6:0,paint:paints[id%3],bob:0,vx:0}
+}
+function reset(){
+ exitWord();motion=1;state='ready';remaining=CAP;bombReady=true;distance=0;carTime=0;score=0;log=[];clock=0
+ Object.assign(car,{x:0,vx:0,speed:0,lean:0,steer:0})
+ rack=[...'RA'].map(ch=>({ch}));chosen=[];deck=[];serial=0;spawn=29
+ targets=[target(-2.45,3.6,'car','T',2.55,0),target(6.3,8,'sign','S',4.45),crossing(0,11.1,'O'),target(-6.3,16,'sign','*',6.55)]
+ targets[2].x=2.85
+ nextCross=1;nextShop=0
+ streetLife()
+ booms=[];shots=[];fx=[];streak=[];aim=aiming=null;turret=kick=cool=shake=flash=0;ammo=6;reload=0
+ clearInput();toast('',0);showRack();hud();$('hint').textContent='DRAG TO STEER\nTAP TO FIRE'
+}
+function start(){unlock();if(state==='ready'){state='run';$('hint').textContent=''}}
+const CAP=60, BIN=5, WORD=9
+let drag=null,drive=null,bombReady=true,portrait=false,storedDialog=false,cardIndex=0
+const narrow=window.matchMedia('(orientation: portrait)')
+function hud(){
+ const level=Math.ceil(remaining)
+ $('fuel').textContent=level
+ $('gas').style.width=100*remaining/CAP+'%'
+ $('fuel').parentElement.classList.toggle('low',level<=12)
+ $('score').textContent=String(score).padStart(4,'0')
+ $('bomb').classList.toggle('spent',!bombReady)
+ $('bomb').setAttribute('aria-label',bombReady?'Bomb, collect up to three letters':'Bomb empty, bank a word to reload')
+ if($('ammo').dataset.count!=ammo){$('ammo').dataset.count=ammo;$('ammo').innerHTML=Array.from({length:6},(_,i)=>'<i class="'+(i<ammo?'':'empty')+'"></i>').join('')}
+}
+// Match only the letters at their current positions. A star never gets a permanent assignment.
+const byLength=Array.from({length:WORD+1},()=>[])
+for(const entry of words)if(entry.length<=WORD)byLength[entry.length].push(entry)
+let previousPattern=null,previousMatch=''
+function resolve(pattern){
+ if(pattern.length<3||pattern.length>WORD)return ''
+ if(!pattern.includes('*'))return words.has(pattern)?pattern:''
+ if(previousPattern===pattern)return previousMatch
+ previousPattern=pattern;previousMatch=''
+ candidates:for(const entry of byLength[pattern.length]){
+  for(let i=0;i<pattern.length;i++){
+   if(pattern[i]!=='*'&&pattern[i]!==entry[i])continue candidates
+  }
+  previousMatch=entry;break
+ }
+ return previousMatch
+}
+function word(){return resolve(chosen.map(t=>t.ch).join(''))}
+function worth(t){return POINTS[t.ch]*(t.double?2:1)}
+function value(){return chosen.reduce((n,t)=>n+worth(t),0)+([0,0,0,0,0,0,2,3,5,8][chosen.length]||0)}
+function check(){return !!word()}
+function fillRow(el,tiles,length){
+ el.replaceChildren()
+ for(let i=0;i<length;i++){
+  let t=tiles[i],b=document.createElement(t?'button':'div')
+  b.className='tile'+(!t?' blank':(t.ch==='*'?' wild':'')+(t.double?' stolen':''))
+  if(t){
+   b.innerHTML=t.ch.replace('*','★')+'<small>'+worth(t)+'</small>'
+   b.setAttribute('aria-label',(t.ch==='*'?'Wildcard':t.ch)+' worth '+worth(t)+(tiles===rack?', move to word':', return to bin'))
+   b.onpointerdown=e=>dragTile(e,t,b,tiles,el)
+   b.onclick=e=>{if(!e.detail)pick(t)}
+  }
+  el.append(b)
+ }
+}
+const slides=new Set()
+function finishSlides(){
+ for(const anim of slides)anim.finishSlide()
+}
+function showRack(){
+ finishSlides()
+ $('console').classList.remove('burn')
+ fillRow($('builder'),chosen,WORD);fillRow($('rack'),rack,BIN)
+ $('capacity').textContent='BIN '+rack.length+'/5'
+ $('capacity').classList.toggle('full',rack.length===BIN)
+ $('tip').textContent=rack.length===BIN?'BIN FULL\nMOVE OR FLICK':rack.length?'TAP TO MOVE\nFLICK FOR FUEL':'SHOOT OR RAM\nA LETTER'
+ const match=word(),bank=$('bank')
+ bank.disabled=!match
+ bank.classList.toggle('ready',!!match)
+ bank.innerHTML=match?'<span>BANK <b>+'+value()+'</b></span><small>'+match+'</small>':'BANK'
+ bank.setAttribute('aria-label',match?'Bank '+match+' for '+value()+' points':'Bank unavailable')
+}
+// Keep the visual transition separate from the logical move. A second tap can
+// follow immediately and cancels any remaining animation cleanly.
+function takePositions(){
+ const positions=new Map()
+ for(const [row,tiles] of [[$('rack'),rack],[$('builder'),chosen]]){
+  tiles.forEach((t,i)=>{
+   const b=row.children[i]
+   if(b?.animate)positions.set(t,b.getBoundingClientRect())
+  })
+ }
+ return positions
+}
+function showMove(before){
+ showRack()
+ if(!before.size||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return
+ for(const [row,tiles] of [[$('rack'),rack],[$('builder'),chosen]]){
+  tiles.forEach((t,i)=>{
+   const old=before.get(t)
+   if(!old)return
+   const b=row.children[i],now=b.getBoundingClientRect()
+   const dx=old.left-now.left,dy=old.top-now.top
+   if(Math.hypot(dx,dy)<2)return
+   // Animate a non-interactive copy so rapid taps always hit the new slot.
+   const copy=b.cloneNode(true)
+   copy.setAttribute('aria-hidden','true');copy.tabIndex=-1
+   Object.assign(copy.style,{position:'fixed',pointerEvents:'none',left:now.left+'px',top:now.top+'px',zIndex:dy?12:11})
+   document.body.append(copy)
+   b.style.opacity='0'
+   const anim=copy.animate([{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'translate(0,0)'}],
+                            {duration:165,easing:'cubic-bezier(.18,.75,.35,1)'})
+   anim.onfinish=anim.oncancel=anim.finishSlide=()=>{
+    b.style.opacity='';copy.remove();slides.delete(anim)
+   }
+   slides.add(anim)
+  })
+ }
+}
+function fuelTile(t,tiles){
+ const added=min(worth(t),CAP-remaining)
+ remaining+=added;tiles.splice(tiles.indexOf(t),1)
+ toast(added>0?'+'+Number(added.toFixed(1))+' FUEL':worth(t)?'TANK FULL':'BLANK DISCARDED',950)
+ if(!chosen.length)exitWord()
+ sound(190,720,.24);hud();showRack()
+}
+function rowFor(tiles){return tiles===rack?$('rack'):$('builder')}
+function dragTile(e,t,b,tiles,el){
+ if(drag||portrait||state==='end')return
+ finishSlides()
+ e.preventDefault();unlock()
+ drag={x:e.clientX,y:e.clientY,id:e.pointerId,b,t,tiles}
+ b.setPointerCapture(e.pointerId)
+ if(state==='run')focusWord()
+ const other=tiles===rack?chosen:rack,dst=rowFor(other)
+ const from=el.getBoundingClientRect(),to=dst.getBoundingClientRect()
+ const upper=tiles===rack?to:from,lower=tiles===rack?from:to
+ const mid=(upper.bottom+lower.top)/2
+ function action(ev){
+  const dx=ev.clientX-drag.x,dy=ev.clientY-drag.y,x=ev.clientX,y=ev.clientY
+  if(Math.hypot(dx,dy)<12)return {kind:'tap'}
+  if((y<upper.top-5||y>lower.bottom+7)&&abs(dy)>25&&abs(dy)>abs(dx)*.55)return {kind:'fuel'}
+  const cross=(tiles===rack?y<mid:y>mid)&&abs(dy)>12
+  const row=cross?dst:el,rect=cross?to:from,list=cross?other:tiles
+  if(cross&&(x<rect.left-22||x>rect.right+22))return {kind:'cancel'}
+  if(cross&&list.length===row.children.length)return {kind:'full'}
+  const index=clamp(Math.floor((x-rect.left)*row.children.length/rect.width),0,cross?list.length:list.length-1)
+  return {kind:cross?'transfer':'sort',index,row}
+ }
+ b.onpointermove=ev=>{
+  if(drag?.id!==ev.pointerId)return
+  const dx=ev.clientX-drag.x,dy=ev.clientY-drag.y
+  if(abs(dx)+abs(dy)<7&&!drag.moved)return
+  drag.moved=true
+  if(state==='run')focusWord()
+  b.classList.add('dragging');b.style.transform='translate('+dx+'px,'+dy+'px)'
+  const {kind,row,index}=action(ev)
+  const hint={fuel:'RELEASE FOR FUEL',transfer:tiles===rack?'ADD TO WORD':'RETURN TO BIN',sort:'REORDER',full:'ROW FULL',cancel:'CANCEL',tap:'TAP TO MOVE'}
+  $('tip').textContent=hint[kind]
+  b.style.outline=kind==='fuel'?'3px solid #62ffb4':kind==='full'?'3px solid #ff817d':'none'
+  for(const item of [...el.children,...dst.children])item.classList.remove('drop')
+  if(row&&row.children[index]!==b)row.children[index].classList.add('drop')
+  $('console').classList.toggle('burn',kind==='fuel')
+ }
+ b.onpointercancel=b.onlostpointercapture=ev=>{if(drag?.id===ev.pointerId){drag=null;showRack()}}
+ b.onpointerup=ev=>{
+  if(drag?.id!==ev.pointerId)return
+  const {kind,index}=action(ev)
+  drag=null
+  if(kind==='fuel'){start();fuelTile(t,tiles)}
+  else if(kind==='sort'){
+   const before=takePositions()
+   tiles.splice(tiles.indexOf(t),1);tiles.splice(index,0,t)
+   if(tiles===chosen||chosen.length){start();focusWord()}
+   sound(240,320,.08);showMove(before)
+  }else if(kind==='tap'||kind==='transfer')pick(t,index)
+  else{
+   if(kind==='full')toast(other===rack?'BIN FULL · FLICK A TILE FOR FUEL':'WORD FULL · BANK OR FLICK')
+   showRack()
+  }
+ }
+}
+function pick(t,index){
+ if(portrait||drag||state==='end'||(!rack.includes(t)&&!chosen.includes(t)))return
+ if(chosen.includes(t)&&rack.length>=BIN){toast('BIN FULL · FLICK A TILE FOR FUEL');showRack();return}
+ if(rack.includes(t)&&chosen.length>=WORD){toast('WORD FULL · BANK OR FLICK');showRack();return}
+ const before=takePositions()
+ start()
+ const from=chosen.includes(t)?chosen:rack,to=from===chosen?rack:chosen
+ from.splice(from.indexOf(t),1);to.splice(index??to.length,0,t)
+ if(chosen.length)focusWord()
+ else exitWord()
+ sound(300,440,.11);showMove(before)
+}
+$('bank').onclick=()=>{
+ if(state==='end'||portrait||drag)return
+ if(!check())return
+ exitWord()
+ start();let pts=value();score+=pts;log.push({word:word(),pts});toast(word()+'  +'+pts+' PTS'+(!bombReady?' · BOMB READY':''))
+ chosen=[];bombReady=true;sound(410,1320,.32,.08);showRack();hud()
+}
+$('bomb').onclick=()=>{
+ if(portrait||drag||state==='end')return
+ if(!bombReady){toast('BANK A WORD TO RELOAD');return}
+ if(rack.length>=BIN){toast('BIN FULL · MOVE OR FLICK A TILE');return}
+ let victims=targets.filter(visible).sort((a,b)=>a.z-b.z).slice(0,min(3,BIN-rack.length))
+ if(!victims.length){toast('NO TARGETS IN RANGE');return}
+ start();exitWord();bombReady=false
+ for(let t of victims)collect(t)
+ shake=1.35;flash=.88;hud();toast('BOMB · '+victims.length+(victims.length===1?' LETTER':' LETTERS'),850)
+}
+function openModal(html){
+ clearInput();$('modal').innerHTML=html;$('modal').showModal()
+}
+function closeModal(){$('modal').close()}
+function pause(){
+ if($('modal').open||state==='end')return
+ const speedButtons=paces.map(([name,rate])=>'<button aria-pressed="'+(rate===pace)+'">'+name+'</button>').join('')
+ openModal('<h2>'+ (state==='ready'?'How to play':'Paused')+'</h2><h3>DRIVING SPEED</h3><div class="speeds">'+speedButtons+'</div><p><strong>Drive.</strong> Drag to steer. Pull down to brake. Release to recenter. Watch the crosswalks for chickens and pedestrians. Ram a letter to take it. Rammed vowels score double.</p><p><strong>Shoot.</strong> Tap a target or any lit letter on a neon marquee. The cannon can also aim for you. A bomb grabs up to 3 letters. Bank a word to reload it.</p><p><strong>Spell.</strong> Tap or drag between rows. Arrange 3–9 tiles in WORD to slow time. ★ matches automatically for zero points.</p><p><strong>Fuel.</strong> Flick past WORD for one second per point. A full bin blocks pickups.</p><div class="actions"><button class="cta" id="resume">'+(state==='ready'?'DRIVE':'RESUME')+'</button><button id="retry" class="alt">Restart run</button></div>')
+ const controls=document.querySelectorAll('.speeds button')
+ controls.forEach((button,i)=>button.onclick=()=>{
+  pace=paces[i][1]
+  try{localStorage.setItem('gtv-road-pace',String(pace))}catch{}
+  controls.forEach((item,n)=>item.setAttribute('aria-pressed',String(i===n)))
+ })
+ $('resume').onclick=()=>{closeModal();start()};$('retry').onclick=()=>{closeModal();reset()}
+}
+$('pause').onclick=pause
+$('sound').onclick=()=>{on=!on;$('waves').setAttribute('d',on?'M16 8q4 4 0 8M19 5q7 7 0 14':'M16 9l6 6m0-6-6 6');$('sound').setAttribute('aria-label',on?'Mute audio':'Enable audio');unlock();sound(500,640,.1)}
+$('modal').oncancel=e=>{e.preventDefault();if(state!=='end')closeModal()}
+document.onvisibilitychange=()=>{if(document.hidden&&state==='run'&&!portrait)pause()}
+function finish(){
+ exitWord();state='end';remaining=0;hud();best=max(best,score);try{localStorage.setItem('gtv-best-v1',best)}catch{}
+ openModal('<h2>Out of fuel</h2><p><strong>'+score+' points</strong> &nbsp; · &nbsp; Best '+best+'</p><p>'+(log.length?log.map(t=>t.word+' +'+t.pts).join(' &nbsp; '):'Move letters from BIN to WORD, then press Bank.')+'</p><button id="again" class="cta">PLAY AGAIN</button>')
+ $('again').onclick=()=>{closeModal();reset()}
+}
+// A shop sign is one panel with a separate, persistent socket for each bulb.
+const shops=['PIZZA','DINER','TAXI','SURF','CAFE','JAZZ','MOTEL','DISCO','TACOS','VINYL','DONUT','ARCADE']
+function streetLife(){
+ while(24+nextShop*32-distance<38){
+  const i=nextShop++,side=i%2?-1:1,z=24+i*32-distance
+  const shop={name:shops[i%shops.length],side,letters:[],theme:i%3}
+  for(const ch of shop.name){
+   const t=target(side*10,z,'marquee',ch,8,100000+i*10+shop.letters.length)
+   t.shop=shop;t.slot=shop.letters.length
+   shop.letters.push(t);targets.push(t)
+  }
+ }
+ while(11.1+nextCross*40-distance<38){
+  const n=nextCross++
+  targets.push(crossing(n,11.1+n*40-distance,drawLetter()))
+ }
+}
+function crossing(n,z,ch){
+ const side=[1,-1,-1,1][n%4],bird=n%2===0
+ const t=target(side*6.18,z,bird?'chicken':'runner',ch,1.55,50000+n)
+ t.v=0;t.cross=-side*(bird?4.9:3.65);t.startZ=[24,31,15,19,30,35][n%6]
+ t.step=0
+ return t
+}
+function targetPos(t){
+ if(t.shop)return socket(t)
+ let p=proj(t.x,t.z,t.y+t.bob)
+ const base=min(22/scale,29)
+ p.r=clamp(p.s*1.25,base,H*.103)
+ if(t.cross){
+  const foot=proj(t.x,t.z)
+  p.body=max(p.s,p.r*(t.type==='chicken'?1.25:.95))
+  p.y=foot.y-(t.type==='chicken'?p.body*1.08:p.body*1.87)-p.r*.92+t.bob*12
+ }
+ return p
+}
+function visible(t){
+ if(t.hit||t.z<=-2.8||t.z>=(t.shop?32:t.cross?33:37))return false
+ let p=targetPos(t)
+ return p.x>0&&p.x<W&&p.y>0&&p.y<H*.84
+}
+function nearest(a){
+ let list=targets.filter(t=>visible(t)&&!shots.some(s=>s.t===t))
+ if(!a)return list.sort((u,v)=>u.z-v.z)[0]
+ let best,dist=1
+ for(const t of list){
+  const p=targetPos(t)
+  let d=Math.hypot(a.x-p.x,a.y-p.y)/max(40/scale,p.r*1.48)
+  if(t.shop){
+   const dx=abs(a.x-p.x),dy=abs(a.y-p.y)
+   if(dx>p.pitch*.5||dy>max(22/scale,p.pitch*.76))continue
+   d=.46*Math.hypot(dx,dy)/p.pitch
+  }else if(t.cross||t.type==='car'){
+   const foot=proj(t.x,t.z)
+   if(a.y>p.y&&a.y<=foot.y+6/scale)d=min(d,.19+abs(a.x-foot.x)/max(p.r*1.65,36/scale))
+  }
+  if(d<dist){best=t;dist=d}
+ }
+ return best
+}
+function burst(x,y,color,n=14){
+ for(let j=0;j<n;j++){let a=2*pi*rnd(clock+j),v=25+105*rnd(j+clock+1);fx.push({x,y,vx:cos(a)*v,vy:sin(a)*v-38,life:.48,color:j%3?color:'#fffbcb'})}
+}
+function collect(t,bump=false){
+ if(t.hit)return
+ if(rack.length>=BIN){toast('BIN FULL · MOVE OR FLICK A TILE',950);return}
+ t.hit=true;let p=targetPos(t);burst(p.x,p.y,t.shop?'#50ffec':'#ffb532',t.shop?13:22)
+ let double=bump&&'AEIOU'.includes(t.char)
+ rack.push({ch:t.char,double});if(!drag)showRack()
+ let origin=proj(t.x,t.z)
+ if(!t.shop)booms.push({x:p.x,y:t.type==='car'?origin.y-origin.s*.65:p.y,r:max(22,p.r),age:0,type:t.type,paint:t.paint})
+ shake=max(shake,.58);sound(128,25,.3,.14,'sawtooth');sound(540,1060,.18,.08)
+ if(!drag)fly(p,rack.length-1)
+ if(bump)toast(double?'VOWEL HEIST  ×2':'STOLEN  '+(t.char==='*'?'★':t.char),890)
+}
+function fly(p,index){
+ let tile=$('rack').children[index],dest=tile.getBoundingClientRect(),clone=tile.cloneNode(true)
+ clone.classList.add('flying');clone.setAttribute('aria-hidden','true');clone.tabIndex=-1;document.body.append(clone)
+ let x=p.x*scale,y=p.y*scale,dx=dest.x+dest.width*.5,dy=dest.y+dest.height*.5
+ let anim=clone.animate([{transform:'translate('+x+'px,'+y+'px) scale(.5)'},{transform:'translate('+x+'px,'+(y-42)+'px) scale(1.28) rotate(12deg)',offset:.3},{transform:'translate('+dx+'px,'+dy+'px) scale(.76)'}],{duration:430,easing:'ease-in'})
+ anim.onfinish=()=>clone.remove()
+}
+function detonation(b){
+ let t=b.age,x=b.x,y=b.y,r=b.r
+ c.save();c.translate(x,y)
+ if(t<.28){
+ let R=r*(.72+3.4*t)
+ c.globalAlpha=1-t/.28;c.strokeStyle='#ffeb9a';c.lineWidth=2;c.beginPath();c.arc(0,0,R*1.42,0,pi*2);c.stroke()
+ for(let j=0;j<3;j++){
+ let a=[];for(let i=0;i<24;i++){let l=R*(i%2===0?1.36:.75)*(1-j*.26);a.push(l*sin(i*pi/12),l*cos(i*pi/12))}
+ poly(['#e43340','#ffb223','#fffed4'][j],...a)
+ }
+ }
+ for(let j=0;j<11;j++){
+ let a=j*2.4,v=r*(1.6+2*rnd(j)),dx=cos(a)*t*v,dy=(sin(a)-.6)*t*v
+ c.globalAlpha=max(0,1-t*1.52)
+ disk(dx,dy,r*(.22+.42*t),j%2?'#402a53':'#f87243')
+ if(j<6){
+ c.save();c.translate(dx*1.65,dy*1.8+3.1*t*t*r);c.rotate(a+8*t)
+ if(b.type==='car'&&j<2){disk(0,0,r*.22,'#100d22');disk(0,0,r*.1,'#a8aac7')}
+ else box(-r*.2,0,r*.45,r*.17,b.type==='car'?b.paint[j%3]:j%2?'#ff3d80':'#ffe991')
+ c.restore()
+ }
+ }
+ if(b.type==='runner'){
+ c.globalAlpha=clamp((.76-t)*5,0,1)
+ c.translate(3*r*t*(x<W/2?-1:1),r*(-11*t+14*t*t));c.rotate(t*11);runner({x:0,y:r*.8,s:r},t*22)
+ }
+ c.restore()
+}
+function muzzle(){return proj(car.x,0,landscape?1.8:1.45)}
+function shoot(a,lock){
+ if(!ammo||cool>0||state!=='run'||portrait)return
+ if(rack.length>=BIN){toast('BIN FULL · MOVE OR FLICK A TILE',1100);return}
+ let t=lock&&visible(lock)&&!shots.some(s=>s.t===lock)?lock:nearest(a),p=t?targetPos(t):a||{x:W/2,y:horizon},m=muzzle()
+ let z=t?t.z:18,duration=clamp(Math.hypot(z+2,t?t.x-car.x:4)/105,.105,.36)
+ let launchY=landscape?1.8:1.45
+ // Lead current linear motion. The shell inherits the firing vehicle's velocity.
+ let x=t&&!t.shop?t.x+t.vx*duration*worldRate():car.x*.71+(p.x-W/2)*(8+z)/X-roadX(z)
+ let y=4.2-(p.y-horizon)*(8+z)/F
+ let vz=z/duration+(t?t.v-car.speed:0)*worldRate()
+ let shot={origin:car.x,launch:launchY,x:car.x,y:launchY,z:0,vx:(x-car.x)/duration,vy:(y-launchY)/duration+4.905*duration,vz,duration,elapsed:0,fromSpeed:car.speed,t}
+ turret=Math.atan2(p.x-m.x,max(1,m.y-p.y));shots.push(shot);kick=1
+ ammo--;reload=.62;cool=.117;hud();sound(740,80,.135,.1,'triangle')
+}
+function coord(e){let r=canvas.getBoundingClientRect();return {x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}}
+function clearInput(){
+ drive=null;held.clear();keyset.clear();aim=aiming=null
+ if(drag){drag=null;showRack()}
+ for(let b of document.querySelectorAll('.down'))b.classList.remove('down')
+}
+canvas.onpointerdown=e=>{
+ if(portrait||state==='end')return
+ e.preventDefault();start();exitWord();canvas.setPointerCapture(e.pointerId)
+ held.set(e.pointerId,{x:e.clientX,y:e.clientY,lock:nearest(coord(e)),base:car.x,target:car.x,brake:0,moved:false})
+}
+canvas.onpointermove=e=>{
+ let hand=held.get(e.pointerId);if(!hand)return
+ let dx=e.clientX-hand.x,dy=e.clientY-hand.y
+ if(!hand.moved&&Math.hypot(dx,dy)<10)return
+ hand.moved=true
+ if(drive&&drive!==hand)return
+ drive=hand
+ hand.target=clamp(hand.base+dx*4.7/clamp(innerWidth*.138,70,150),-5.25,5.25)
+ hand.brake=clamp((dy-5)/clamp(innerHeight*.22,47,105),0,1)
+}
+canvas.onpointerup=e=>{
+ let hand=held.get(e.pointerId);if(!hand)return
+ if(!hand.moved)shoot(coord(e),hand.lock)
+ held.delete(e.pointerId);if(drive===hand)drive=null
+}
+canvas.onpointercancel=canvas.onlostpointercapture=e=>{
+ if(held.get(e.pointerId)===drive)drive=null
+ held.delete(e.pointerId)
+}
+let trigger=$('fire')
+trigger.onpointerdown=e=>{
+ if(aiming||portrait)return
+ e.preventDefault();start();exitWord();trigger.setPointerCapture(e.pointerId)
+ aiming={...coord(e),id:e.pointerId};aim=null;trigger.classList.add('down')
+}
+trigger.onpointermove=e=>{
+ if(aiming?.id!==e.pointerId)return
+ let p=coord(e)
+ if(Math.hypot(p.x-aiming.x,p.y-aiming.y)>4)aim={x:clamp(W/2+(p.x-aiming.x)*W/(p.x>aiming.x?65:180),0,W),y:clamp(horizon+H*.15+(p.y-aiming.y)*H/300,0,H*.87)}
+}
+trigger.onpointerup=e=>{if(aiming?.id!==e.pointerId)return;shoot(aim);aim=aiming=null;trigger.classList.remove('down')}
+trigger.onpointercancel=trigger.onlostpointercapture=e=>{if(aiming?.id===e.pointerId){aim=aiming=null;trigger.classList.remove('down')}}
+window.onkeydown=e=>{
+ if(e.repeat||$('modal').open)return
+ let k=e.key.toLowerCase()
+ if(portrait){if(k==='arrowleft'||k==='arrowright')card(k==='arrowleft'?-1:1);return}
+ if(k==='escape'||k==='p')pause()
+ if(['a','d','s','arrowdown','arrowleft','arrowright',' '].includes(k)){e.preventDefault();start();exitWord();keyset.add(k);if(k===' ')shoot(null)}
+ if(k==='b')$('bomb').click()
+ if(k==='enter'){e.preventDefault();$('bank').click()}
+ if(k==='backspace'&&chosen.length)pick(chosen[chosen.length-1])
+ if(+k>0&&rack[k-1])pick(rack[k-1])
+}
+window.onkeyup=e=>keyset.delete(e.key.toLowerCase())
+window.onblur=()=>{clearInput();showRack()}
+document.oncontextmenu=e=>e.preventDefault()
+function drawLetter(){
+ let chars=rack.concat(chosen).map(t=>t.ch)
+ if(chars.length>=2&&!chars.some(l=>'AEIOU*'.includes(l))&&!targets.some(t=>visible(t)&&'AEIOU*'.includes(t.char)))return 'AEIOU'[Math.floor(Math.random()*5)]
+ if(!deck.length)deck=[...pool]
+ return deck.splice(Math.floor(Math.random()*deck.length),1)[0]
+}
+function populate(){
+ streetLife()
+ while(spawn<distance+54){
+ let id=++serial,side=id%4<2?1:-1,type=id%3===0?'car':'sign'
+ let lane=side*(rnd(id+14)<.52?2.22:3.89)
+ targets.push(target(type==='car'?lane:side*6,spawn-distance,type,type==='car'&&id%2?'AEIOU'[Math.floor(Math.random()*5)]:drawLetter(),type==='sign'?(id%2?3.45:4.8):2.45,id))
+ spawn+=11+rnd(id+9)*4
+ }
+ targets=targets.filter(t=>t.z>-5&&t.z<75)
+}
+function physics(dt){
+ if(state!=='run'||portrait||$('modal').open)return
+ advancePace(dt);remaining-=dt*motion;if(remaining<.000001){finish();return}
+ cool=max(0,cool-dt);kick=max(0,kick-dt*6);shake=max(0,shake-dt*10);flash=max(0,flash-dt*3)
+ if(ammo<6&&(reload-=dt)<=0){ammo++;reload=.34;hud()}
+ let steering=Number(keyset.has('d')||keyset.has('arrowright'))-Number(keyset.has('a')||keyset.has('arrowleft'))
+ let h=dt,travel=dt*worldRate();carTime+=travel
+ const u=car,limit=5.25
+ const desired=steering?steering*limit:(drive?.target??0)
+ const brake=keyset.has('s')||keyset.has('arrowdown')?1:(drive?.brake||0)
+ const goal=(16.2-abs(u.vx)*.18)*(1-.82*brake)
+ u.speed+=(goal-u.speed)*(1-Math.exp(-h*(goal<u.speed?6:2.7)))
+ // Damped lateral tracking gives direct thumb placement with a softer return spring.
+ const rate=drive||steering?12:6
+ let force=clamp((desired-u.x)*rate*rate-2*rate*u.vx,-55,55)
+ u.vx=clamp(u.vx+force*h,-10,10);u.x+=u.vx*h
+ u.lean+=((u.vx/10+force*.007)-u.lean)*(1-Math.exp(-h*9))
+ if(abs(u.x)>limit){u.x=Math.sign(u.x)*limit;u.vx*=-.32}
+ distance+=u.speed*travel
+ if(abs(force)>23&&u.speed>7)for(let d of [-1,1])streak.push({x:u.x+d*.92,z:0})
+ for(let s of streak)s.z-=travel*u.speed
+ streak=streak.filter(s=>s.z>-3.25)
+ for(let t of targets){
+ t.z+=(t.v-u.speed)*travel
+ if(t.shop)continue
+ if(t.cross){
+  if(t.z<t.startZ&&!t.hit){
+   t.vx+=(t.cross-t.vx)*(1-Math.exp(-travel*10))
+   t.x+=t.vx*travel;t.step+=abs(t.vx)*travel*(t.type==='chicken'?4.5:2.65)
+   if(t.x*Math.sign(t.cross)>7.8)t.hit=true
+  }
+ }else{t.x+=t.vx*h;t.vx*=Math.exp(-2*h)}
+ t.bob=.075*sin(carTime*3+t.id)
+ let width=t.type==='car'?1.91:t.type==='runner'?1.73:1.62
+ if(!t.hit&&!t.crashed&&abs(t.z)<(t.type==='car'?1.45:1.04)&&abs(t.x-u.x)<width){
+  if(rack.length>=BIN){if(!t.warned)toast('BIN FULL · MOVE OR FLICK A TILE',900);t.warned=true;continue}
+  let d=Math.sign(t.x-u.x)||Math.sign(t.x)||1
+  collect(t,true);t.crashed=true;u.vx=-d*(t.type==='car'?3.6:1.8)
+  u.speed*=t.type==='car'?.76:.91;shake=.95;sound(125,44,.2,.07,'square')
+  burst(proj(t.x,t.z).x,proj(t.x,t.z).y,'#ffd644')
+ }
+ }
+ populate()
+ for(let s of shots){
+ s.elapsed+=dt;s.x+=s.vx*dt;s.y+=s.vy*dt-4.905*dt*dt;s.vy-=9.81*dt;s.z+=s.vz*dt+(s.fromSpeed-u.speed)*travel
+ let t=s.t
+ // Correct the lead for braking, a change of time scale and crosswalk motion.
+ // The correction grows smoothly to meet the moving letter at impact.
+ if(t&&!t.hit){
+  const p=targetPos(t),k=clamp(s.elapsed/s.duration,0,1)
+  const z=t.z*k,ax=car.x*.71+(p.x-W/2)*(8+t.z)/X-roadX(t.z),ay=4.2-(p.y-horizon)*(8+t.z)/F
+  s.x=s.origin+(ax-s.origin)*k;s.z=z
+  s.y=s.launch+(ay-s.launch)*k+4.905*s.duration*s.duration*k*(1-k)
+ }
+ if(s.elapsed+dt*.5>=s.duration){
+ if(t&&!t.hit&&t.z>-4.5)collect(t)
+ else{let p=proj(s.x,s.z,s.y);burst(p.x,p.y,'#ffe088',5)}
+ s.done=true
+ }}
+ shots=shots.filter(s=>!s.done);booms=booms.filter(b=>(b.age+=dt)<.76)
+ if(!kick){let p=aim||{x:W/2,y:horizon},m=muzzle();turret+=(Math.atan2(p.x-m.x,max(1,m.y-p.y))-turret)*(1-Math.exp(-dt*13))}
+ for(let p of fx){p.x+=dt*p.vx;p.y+=dt*p.vy;p.vy+=dt*230;p.life-=dt}
+ fx=fx.filter(p=>p.life>0)
+}
+function render(){
+ c.save();if(shake)c.translate(round(2*shake*sin(clock*111)),round(2*shake*cos(clock*97)))
+ city()
+ for(let s of streak){let a=proj(s.x,s.z),b=proj(s.x,s.z+.15);line(a.x,a.y,b.x,b.y,'#130f24a0',a.s*.17)}
+ for(let t of targets.slice().sort((a,b)=>b.z-a.z))if(t.z>-3.8){
+  if(t.shop){if(!t.slot&&t.z<32)marquee(t)}
+  else if(t.z<(t.cross?33:37))board(t)
+ }
+ let player=proj(car.x,0);player.y+=sin(carTime*23)*.5*car.speed/16
+ vehicle(player,teal,car.lean,true)
+ if(drive?.brake>.12||keyset.has('s')||keyset.has('arrowdown')){
+  let r=player.s*(landscape?3.48:2.88)/100
+  for(let side of [-1,1]){let x=player.x+side*28*r;disk(x,player.y-17*r,13*r,'#ff24366a');box(x-14*r,player.y-19*r,28*r,4*r,'#ffeff0')}
+ }
+ for(let b of booms)detonation(b)
+ for(let s of shots){
+ let p=proj(s.x,s.z,s.y),m=muzzle()
+ line(m.x,m.y,p.x,p.y,'#ffac4844',1.5)
+ line(.3*m.x+.7*p.x,.3*m.y+.7*p.y,p.x,p.y,'#ffb32f',3)
+ disk(p.x,p.y,5,'#ff5f2f');disk(p.x,p.y,3,'#fffacb')
+ }
+ if(kick>.5){let a=muzzle();disk(a.x+sin(turret)*12,a.y-cos(turret)*12,(kick-.5)*14,'#ffbd35');disk(a.x+sin(turret)*12,a.y-cos(turret)*12,(kick-.5)*9,'#fff4b5')}
+ if(aim){let t=nearest(aim),a=t?targetPos(t):aim,m=muzzle();c.setLineDash([4,4]);line(m.x,m.y,a.x,a.y,'#fff8cd',1.6);c.setLineDash([]);c.strokeStyle=t?'#52ffcf':'#fffceb';c.lineWidth=2;c.beginPath();c.arc(a.x,a.y,(t?a.r:11)+3,0,2*pi);c.stroke()}
+ for(let p of fx)box(p.x,p.y,4*p.life+.8,4*p.life+.8,p.color)
+ if(flash){c.globalAlpha=flash*.23;box(0,0,W,H,'#ff733c')}
+ c.restore()
+}
+const cards=[
+ ['Steer & brake','Drag to steer, pull down to brake and release to recenter. Open Pause to choose Scenic, Cruise or Fast.'],
+ ['Shoot or ram','Tap a target or drive into it. Watch for pedestrians and chickens crossing the road. Ram a vowel to double its value.'],
+ ['Steal the signs','Tap any glowing letter on a neon marquee. Take both Zs in PIZZA if you like. Dark letters are already gone.'],
+ ['Aim the cannon','Tap the gold button to hit the nearest target. Drag it to aim, then release. Ammo refills automatically.'],
+ ['Build a word','Tap or drag a tile between BIN and WORD. Drag sideways to rearrange. Green means you can bank the word.'],
+ ['Slow motion','Moving tiles slows the road and fuel use to a quarter of your chosen pace. Keep arranging to extend it. Drive or bank to return to speed.'],
+ ['Wildcards','★ stands for one letter in its current spot and scores zero. Bank turns green and shows a matching word and its points.'],
+ ['Fill your tank','Flick a tile past the top of WORD onto the road. Each point buys a second of fuel, up to 60. At zero, the run ends.'],
+ ['Bank your points','Bank 3–9 letters. Six, seven, eight and nine letters earn bonuses of 2, 3, 5 and 8 points respectively.'],
+ ['Drop a bomb','The pink bomb grabs up to three nearby letters. It only fills empty bin spaces. Bank a word to reload.'],
+ ['Full screen','Tap the expand icon beside Sound. On iPhone, use Safari’s Share menu, choose Add to Home Screen, then enable Open as Web App.']
+]
+function card(delta=0){
+ cardIndex=(cardIndex+delta+cards.length)%cards.length
+ $('number').textContent=(cardIndex+1)+' / '+cards.length
+ $('cardName').textContent=cards[cardIndex][0];$('lesson').textContent=cards[cardIndex][1]
+ $('dots').innerHTML=cards.map((_,i)=>'<i class="'+(i===cardIndex?'current':'')+'"></i>').join('')
+ if(delta)$('card').animate([{opacity:.3,transform:'translateX('+delta*30+'px)'},{opacity:1,transform:'none'}],{duration:180})
+}
+$('prev').onclick=()=>card(-1);$('next').onclick=()=>card(1)
+let swipe=null
+$('guide').onpointerdown=e=>{
+ if(e.target.closest('button'))return
+ swipe={x:e.clientX,id:e.pointerId};$('guide').setPointerCapture(e.pointerId)
+}
+$('guide').onpointerup=e=>{
+ if(swipe?.id!==e.pointerId)return
+ let dx=e.clientX-swipe.x;swipe=null;if(abs(dx)>28)card(dx<0?1:-1)
+}
+$('guide').onpointercancel=()=>{swipe=null}
+let previous=performance.now(),acc=0,lastSecond=-1
+function layout(){
+ const next=narrow.matches
+ if(next!==portrait){clearInput();previous=performance.now();acc=0;toast('',0)}
+ portrait=next
+ if(portrait&&$('modal').open){storedDialog=true;$('modal').close()}
+ $('portrait').hidden=!portrait
+ $('game').inert=portrait
+ $('game').style.visibility=portrait?'hidden':''
+ if(!portrait){
+  const tray=$('console'),footer=tray.parentElement
+  const gap=$('bomb').getBoundingClientRect().left-(innerWidth+tray.offsetWidth)/2
+  const drift=max(0,Math.ceil(15-gap))
+  footer.style.setProperty('--drift',drift+'px')
+  footer.classList.toggle('tight',tray.getBoundingClientRect().left-parseFloat(getComputedStyle(footer).paddingLeft)<87)
+ }
+ resize();render()
+ if(portrait){
+  $('cover').getContext('2d').drawImage($('logo'),0,0)
+  $('mini').getContext('2d').drawImage(canvas,0,0,600,282)
+  $('status').textContent=state==='run'?'GAME PAUSED':state==='end'?'OUT OF FUEL':'READY TO ROLL'
+  $('resumeText').textContent=state==='run'?'Rotate back to resume your run.':state==='end'?'Rotate to see your score.':'Rotate your phone to start playing.'
+ }else if(storedDialog){storedDialog=false;$('modal').showModal()}
+}
+function frame(now){
+ let dt=clamp((now-previous)/1000,0,.25);previous=now
+ if(!portrait&&!narrow.matches&&!$('modal').open&&state!=='end'){
+  clock+=dt*motion;acc+=dt
+  while(acc>=1/120){physics(1/120);acc-=1/120}
+  if(spelling)$('focusBar').style.transform='scaleX('+(spelling/SPELL_SECONDS)+')'
+  if(lastSecond!==Math.ceil(remaining)){lastSecond=Math.ceil(remaining);hud()}
+  if(now>messageUntil&&$('message').textContent)$('message').textContent=''
+  render()
+ }
+ requestAnimationFrame(frame)
+}
+card();reset();layout()
+window.addEventListener('resize',layout)
+narrow.addEventListener('change',layout)
+Promise.all([document.fonts.load('16px Heavy'),document.fonts.load('16px Bar')]).then(layout)
+requestAnimationFrame(frame)

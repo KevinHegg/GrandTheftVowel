@@ -1,0 +1,95 @@
+const fs=require('fs'), assert=require('node:assert/strict')
+let ui={}
+function mock(){return {style:{},dataset:{},children:[],parentElement:{classList:{toggle(){}}},setAttribute(){},append(t){this.children.push(t)},replaceChildren(){this.children=[]},classList:{toggle(){},remove(){},add(){}},getContext(){return {}},showModal(){this.open=true},close(){this.open=false},setPointerCapture(){},getBoundingClientRect(){return{x:0,y:0,left:0,top:0,width:844,height:390}},offsetHeight:42,offsetWidth:47}}
+let document={getElementById:id=>ui[id]??=mock(),querySelectorAll:()=>[],createElement:mock},window={matchMedia:()=>({matches:false})},innerWidth=844,innerHeight=390
+eval(['words','art','game'].map(n=>fs.readFileSync(''+n+'.js','utf8').split('card();reset();layout()')[0]).join('\n')+`
+$('builder').getBoundingClientRect=()=>({left:80,top:10,bottom:52,right:530,width:450})
+$('rack').getBoundingClientRect=()=>({left:80,top:60,bottom:102,right:330,width:250})
+fly=()=>{};on=false;W=844;H=390;F=245;X=346;horizon=150;scale=1
+function run(t){for(let i=0;i<Math.round(120*t);i++)physics(1/120)}
+function input(x,y,id=1){return {clientX:x,clientY:y,pointerId:id,preventDefault(){}}}
+reset();start();$('bomb').onclick();assert.equal(rack.length,5);assert.equal(bombReady,false)
+let letters=()=>rack.map(t=>t.ch).join('')
+assert.equal(letters(),'RATSO')
+for(let i=0;i<3;i++)pick(rack[0])
+assert.equal(word(),'RAT');assert.equal(check(),true);$('bank').onclick();assert.equal(score,3);assert.ok(bombReady)
+run(2);let prev=remaining;portrait=true;run(7);assert.equal(prev,remaining);portrait=false
+for(let [type,x] of [['car',2.2],['sign',6],['runner',6.62]]){
+ reset();start();targets=[target(x,23,type,'U',1.4)];spawn=500
+ canvas.onpointerdown(input(200,150));canvas.onpointermove(input(type==='car'?255:350,150))
+ run(7.4);assert.equal(rack[2].ch,'U');assert.equal(worth(rack[2]),6);assert.equal(ammo,6)
+ canvas.onpointermove(input(350,250));run(1);assert.ok(car.speed<4)
+ canvas.onpointerup(input(350,250));run(1.5);assert.ok(Math.abs(car.x)<.05&&car.speed>15.7);assert.equal(shots.length,0)
+}
+reset();start();targets=[];nextCross=nextShop=999;spawn=900;remaining=25
+let flick=(b,dy)=>{b.onpointerdown(input(100,80));b.onpointerup(input(100,80+dy))}
+flick($('rack').children[0],-100);assert.equal(remaining,26);assert.equal(letters(),'A')
+pick(rack[0]);flick($('builder').children[0],60);assert.equal(remaining,27);assert.equal(chosen.length,0)
+rack=[{ch:'Z'}];remaining=58;fuelTile(rack[0],rack);assert.equal(remaining,60)
+rack=[{ch:'R'}];pick(rack[0]);rack=[...'ABCDE'].map(ch=>({ch}));pick(chosen[0]);assert.equal(chosen.length,1);assert.equal(letters(),'ABCDE')
+rack.pop();pick(chosen[0]);assert.equal(letters(),'ABCDR')
+chosen=[...'BUTTERFLY'].map(ch=>({ch}));pick(rack[0]);assert.equal(word(),'BUTTERFLY');assert.equal(letters(),'ABCDR')
+let t=target(0,1,'sign','Z',2);collect(t,true);assert.equal(letters(),'ABCDR');assert.ok(!t.hit)
+run(70);assert.equal(state,'end')
+$('again').onclick();assert.equal(letters(),'RA');assert.equal(remaining,60)
+assert.equal(words.size,105233)
+assert.equal(resolve('C*T'),'CAT')
+assert.equal(resolve('EL*PHANT'),'ELEPHANT')
+assert.equal(resolve('B*TT*RFLY'),'BUTTERFLY')
+assert.equal(resolve('ZZ*ZZZZZZ'),'')
+assert.equal(resolve('ZZ*'),'')
+assert.equal(resolve('**'),'')
+assert.equal(resolve('**********'),'')
+reset();rack=[...'C*T'].map(ch=>({ch}));showRack();assert.equal($('bank').disabled,true)
+pick(rack[0]);pick(rack[0]);assert.ok(!$('modal').open);assert.ok($('bank').disabled)
+pick(rack[0]);assert.equal(chosen[1].ch,'*');assert.equal(word(),'CAT');assert.ok(!$('bank').disabled);assert.equal(value(),4)
+assert.ok($('bank').innerHTML.includes('CAT'));assert.ok($('bank').innerHTML.includes('+4'))
+run(2);assert.ok(motion<.26);assert.ok(remaining>59.4&&remaining<59.6)
+$('bank').onclick();assert.equal(score,4);assert.equal(log[0].word,'CAT');assert.ok($('bank').disabled)
+run(.8);assert.ok(motion>.995)
+reset();start();targets=[];nextCross=nextShop=999;spawn=999;pick(rack[0]);run(3.5);pick(rack[0]);run(3.5);assert.equal(motion,.25)
+run(1.6);assert.ok(motion>.999)
+pick(chosen[0]);run(.3);assert.ok(motion<.26);canvas.onpointerdown(input(30,40));run(1.1);assert.ok(motion>.999)
+reset();let b=$('rack').children[0];b.onpointerdown(input(102,80));b.onpointerup(input(105,30));assert.equal(chosen[0].ch,'R')
+b=$('builder').children[0];b.onpointerdown(input(102,30));b.onpointerup(input(155,80));assert.equal(letters(),'AR')
+for(let raw of ['ELEPHANT','BUTTERFLY','C*T','R*CE','B*TT*RFLY','ZZ*ZZZZZZ']){
+ chosen=[...raw].map(ch=>({ch}));showRack()
+ const ok=raw!=='ZZ*ZZZZZZ'
+ assert.equal(check(),ok);assert.equal($('bank').disabled,!ok)
+ if(ok)assert.equal(value(),chosen.reduce((n,t)=>n+POINTS[t.ch],0)+(raw.length===8?5:raw.length===9?8:0))
+}
+console.log('Passed automatic slow motion, fuel, transfers, wildcard positions, Bank disabled state, dictionary, length bonus.')
+for(let rate of [.32,.5,1]){reset();pace=rate;start();targets=[];nextCross=nextShop=999;spawn=2000;run(10);assert.ok(Math.abs(distance-rate*156)<1);assert.ok(Math.abs(remaining-50)<.01);console.log(rate,distance)};console.log('Passed bomb, full bin, full word, bank/reload, portrait freeze, three drag collisions, speed, brake, release, both flicks, fuel cap, end/replay.')
+
+for(const rate of [.32,.5,1]){
+ reset();pace=rate;start()
+ const zz=targets.filter(t=>t.shop&&t.char==='Z')
+ assert.equal(zz.length,2)
+ for(let z of zz){
+  let a=targetPos(z)
+  assert.equal(nearest(a),z)
+  shoot(a);run(.39);assert.ok(z.hit)
+ }
+ assert.equal(rack.filter(t=>t.ch==='Z').length,2)
+ assert.equal(targets.filter(t=>t.shop&&!t.hit).length,3)
+ reset();start()
+ const bird=targets.find(t=>t.type==='chicken'),foot=proj(bird.x,bird.z)
+ assert.equal(nearest({...foot,y:foot.y-7}),bird)
+ shoot(targetPos(bird));run(.23)
+ assert.ok(bird.hit);assert.equal(letters(),'RAO')
+ reset();start();run(1.2/rate)
+ let pedestrian=targets.find(t=>t.type==='runner')
+ assert.ok(pedestrian)
+ run(.9/rate)
+ assert.ok(pedestrian.x>-6)
+ assert.ok(Math.abs(pedestrian.z+distance-51.1)<.0001)
+ let a=targetPos(pedestrian)
+ assert.equal(nearest(a),pedestrian)
+ shoot(a);run(.5)
+ assert.ok(pedestrian.hit)
+ reset();start();run(1.08/rate);assert.ok(rack.some(t=>t.double&&t.ch==='O'))
+ reset();start();run(45)
+ assert.ok(targets.length<35)
+}
+console.log('Passed moving chicken, crossing pedestrian, separate Zs, collision, scrolling and cleanup at every pace.')
+`)
