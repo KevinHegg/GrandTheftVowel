@@ -95,9 +95,10 @@ function showResults(){
   '<section class="recap"><div class="recapTop"><b>'+data.wordCount+'</b><span>'+data.meters+' m</span></div>'+
   (rows?'<ol aria-label="Words by score">'+rows+'</ol>':'<div class="emptyRun">Bank a word of three or more letters to score.</div>')+
   '<div class="runNote">'+(data.dive?'Bridge cleared · +'+(score-launchScore)+' after takeoff':'Jump at '+FINISH+' m')+'</div></section>'+
-  '<div class="runActions"><button id="shareScore"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V2m-5 5 5-5 5 5M6 10H3v11h18V10h-3"/></svg>SHARE SCORE</button><button id="again" autofocus>PLAY AGAIN</button></div>'+
+  '<div class="runActions"><button id="shareScore"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V2m-5 5 5-5 5 5M6 10H3v11h18V10h-3"/></svg>SHARE SCORE</button><button id="runBoard">CREWS</button><button id="again" autofocus>PLAY AGAIN</button></div>'+
   '<div id="shareStatus" role="status"></div></div>')
- $('again').onclick=()=>{closeModal();reset()}
+ $('runBoard').onclick=()=>openCrews()
+ $('again').onclick=()=>{closeModal();reset(dailyDay?easternDay():'')}
  if($('logo').toDataURL)m.style.setProperty('--brand','url('+$('logo').toDataURL()+')')
  const status=$('shareStatus'),btn=$('shareScore')
  const message=scoreLink(data)

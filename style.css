@@ -249,3 +249,67 @@ dialog.results{padding:0;overflow:hidden;width:min(690px,86vw);max-width:94vw;ma
  #sharedCard{width:60%}
  #playChallenge{width:33%;margin:auto;font-size:clamp(13px,4dvh,18px);padding:6px 10px;height:auto;min-height:54px}
 }
+
+/* Crew controls share the score plate so the street stays clear. */
+#crewOpen{pointer-events:auto;min-height:32px;gap:5px;color:#f7edff}
+#crewOpen svg{width:1.16em;height:1.16em;color:#ffda50;stroke-width:2}
+#crewOpen.daily #crewMode,#crewOpen.daily svg{color:#6bf7d6}
+#crewMode{border-bottom:1px solid #dfcdff80}
+#portraitCrew,#runBoard{background:#453669;color:#8effe4;box-shadow:inset 0 1px #bfa8fd,0 3px #140b2e}
+#portraitCrew{font:15px Bar;letter-spacing:1px;border-radius:9px;padding:8px 13px}
+#crews{width:min(94vw,514px);max-width:94vw;max-height:94dvh;padding:18px 20px;border-color:#a28ad5;background:linear-gradient(135deg,#392559,#181630 90%);overscroll-behavior:contain}
+#crews [hidden]{display:none}
+.crewHead,.boardTools,.crewActions,.crewFoot,#period,.fields,#useLink,#standings li{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.crewHead small{color:#76f7d5;letter-spacing:2px;font:14px Bar}
+#crewTitle{font-size:clamp(20px,5vw,28px);overflow-wrap:anywhere;line-height:1.1;margin:3px 0 0}
+#crews button{background:#493866;padding:8px 13px;border-radius:9px;min-height:38px;font:17px Bar;box-shadow:inset 0 1px #ffffff2b,0 3px #130f29}
+#crews button:hover{filter:brightness(1.16)}
+#crews #crewClose{font:26px/1 system-ui;padding:0;width:38px;flex:none}
+#crews p{font:15px/1.35 system-ui;margin:12px 0}
+#crews .fine{font-size:13px;color:#e2d9f7}
+#crews label{display:block;flex:1;min-width:0;font:16px Bar;color:#f6edff;letter-spacing:.4px}
+#crews input{display:block;width:100%;font:16px system-ui;padding:10px 11px;margin:5px 0 12px;color:#fff;background:#131129;border:1px solid #9382bb;border-radius:8px;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}
+#crews input::placeholder{color:#b3a9cd}
+#crews .go{background:linear-gradient(#fff095,#ffbe38);color:#211534;box-shadow:inset 0 2px #fff7cc,0 3px #bf5440;font:16px Heavy;min-height:42px}
+#crewForm button,#myTeams button,#newCrew{width:100%}
+#myTeams button,#newCrew{margin-top:10px;overflow-wrap:anywhere}
+#useLink{margin-top:10px}
+#crewNotice:not(:empty){color:#ffdc76;font:14px system-ui;padding:10px 0}
+#crews .crewFoot button{background:none;color:#90fbe4;padding:4px 0;box-shadow:none;text-decoration:underline;text-underline-offset:4px}
+.crewFoot{margin-top:6px}
+.boardTools{margin-top:14px}
+#period{flex:1;gap:6px}
+#period button{flex:1;padding:6px 3px;white-space:nowrap}
+#period button[aria-pressed=true]{color:#161535;background:#84f6dd}
+#crews #refreshBoard{font:22px/1 system-ui;padding:5px 9px}
+#standings{max-height:clamp(90px,35dvh,275px);margin:10px 0 0;padding:0;overflow-y:auto;list-style:none}
+#standings li{padding:9px 10px;color:#fff7e5;border-bottom:1px solid #ffffff1c;font-size:18px}
+#standings li span:first-child{width:22px;color:#cdb8f8}
+#standings li span:nth-child(2){flex:1;overflow-wrap:anywhere}
+#standings .mine{background:#65ffe118;color:#94ffe6;border-radius:7px}
+#standings .leader span:first-child,#standings .leader span:last-child{color:#ffdc63}
+#startDaily{flex:1}
+#crews #inviteLink{margin-top:9px}
+.runActions{gap:8px}.runActions button{width:auto;flex:1}#shareScore,#again{flex:1.28}
+@media (max-width:740px){
+ #crewOpen{gap:4px;letter-spacing:0}
+ #crewOpen svg{display:none}
+ #dots{gap:5px}#dots i{width:6px;height:6px}
+}
+@media (max-width:500px){
+ .fields{display:block}
+ #crews{padding:16px}
+ #crews .go{font-size:14px;padding:9px}
+}
+@media (orientation:landscape) and (max-height:450px){
+ #crews{padding:10px 16px;max-height:96dvh}
+ #crews p{margin:7px 0;font-size:14px}
+ #crews .fine{font-size:12px}
+ #crewTitle{font-size:21px}
+ #crews input{margin:2px 0 8px;padding:7px}
+ #crews button{min-height:34px}
+ .crewFoot{margin-top:1px}
+ #standings{max-height:max(52px,calc(96dvh - 268px));margin-top:6px}
+ .boardTools{margin-top:7px}
+ #standings li{padding:7px 9px}
+}

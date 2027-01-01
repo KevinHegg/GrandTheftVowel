@@ -7,7 +7,7 @@ let ui={}, navigator={}
 assert.match(fs.readFileSync('index.html','utf8'),/<canvas id="shade"/)
 function mock(){return {style:{},dataset:{},children:[],parentElement:{classList:{toggle(){}}},setAttribute(){},append(t){this.children.push(t)},replaceChildren(){this.children=[]},classList:{toggle(){},remove(){},add(){}},getContext(){return {}},showModal(){this.open=true},close(){this.open=false},setPointerCapture(){},getBoundingClientRect(){return{x:0,y:0,left:0,top:0,width:844,height:390}},offsetHeight:42,offsetWidth:47}}
 let document={getElementById:id=>ui[id]??=mock(),querySelectorAll:()=>[],createElement:mock},window={matchMedia:()=>({matches:false})},innerWidth=844,innerHeight=390
-eval(['words','art','harbor','letters','results','sound','game'].map(n=>fs.readFileSync(''+n+'.js','utf8').split('card();reset();layout()')[0]).join('\n')+`
+eval(['words','art','harbor','letters','results','sound','crews','game'].map(n=>fs.readFileSync(''+n+'.js','utf8').split('card();reset();layout()')[0]).join('\n')+`
 $('builder').getBoundingClientRect=()=>({left:80,top:10,bottom:52,right:530,width:450})
 $('rack').getBoundingClientRect=()=>({left:80,top:60,bottom:102,right:330,width:250})
 fly=()=>{};on=false;W=844;H=390;F=245;X=346;horizon=150;scale=1
@@ -17,6 +17,11 @@ reset();portrait=true;$('refresh').onclick()
 assert.ok(location.href.startsWith('https://example.org/GrandTheftVowel/?refresh='))
 location.href='unchanged';start();$('refresh').onclick()
 assert.equal(location.href,'unchanged');portrait=false
+function tapDrop(d){
+ assert.ok(d)
+ const p=dropPos(d),e=input(p.x,p.y,9)
+ canvas.onpointerdown(e);canvas.onpointerup(e)
+}
 function withTiles(){reset();rack=[...'RA'].map(ch=>({ch}));showRack()}
 for(let i=0;i<30;i++){
  const last=opening
@@ -34,9 +39,10 @@ for(let i=0;i<3;i++)pick(rack[0])
 assert.equal(word(),'RAT');assert.equal(check(),true);$('bank').onclick();assert.equal(score,3);assert.ok(bombReady)
 run(2);let prev=remaining;portrait=true;run(7);assert.equal(prev,remaining);portrait=false
 for(let [type,x] of [['car',2.2],['sign',6],['runner',6.62]]){
- reset();start();targets=[target(x,23,type,'U',1.4)];spawn=500
+ reset();start();targets=[target(x,23,type,'U',1.4)];spawn=nextBike=nextCross=nextShop=500
  canvas.onpointerdown(input(200,150));canvas.onpointermove(input(type==='car'?255:350,150))
- run(7.4);assert.equal(rack[0].ch,'U');assert.equal(worth(rack[0]),6);assert.equal(ammo,6)
+ for(let i=0;i<74&&!drops.length;i++)run(.1)
+ run(.4);assert.equal(rack.length,0);tapDrop(drops[0]);assert.equal(rack[0].ch,'U');assert.equal(worth(rack[0]),6);assert.equal(ammo,6)
  canvas.onpointermove(input(350,250));run(1);assert.ok(car.speed<4)
  canvas.onpointerup(input(350,250));run(1.5);assert.ok(Math.abs(car.x)<.05&&car.speed>15.7);assert.equal(shots.length,0)
 }
@@ -48,7 +54,7 @@ rack=[{ch:'Z'}];remaining=58;fuelTile(rack[0],rack);assert.equal(remaining,60)
 rack=[{ch:'R'}];pick(rack[0]);rack=[...'ABCDEF'].map(ch=>({ch}));pick(chosen[0]);assert.equal(chosen.length,1);assert.equal(letters(),'ABCDEF')
 rack.pop();pick(chosen[0]);assert.equal(letters(),'ABCDER')
 chosen=[...'BUTTERFLY'].map(ch=>({ch}));pick(rack[0]);assert.equal(word(),'BUTTERFLY');assert.equal(letters(),'ABCDER')
-let t=target(0,1,'sign','Z',2);collect(t,true);assert.equal(letters(),'ABCDER');assert.ok(!t.hit)
+let t=target(0,1,'sign','Z',2);collect(t);assert.equal(letters(),'ABCDER');assert.ok(!t.hit)
 run(70);assert.equal(state,'end')
 $('again').onclick();assert.equal(letters(),'');assert.equal(remaining,60)
 assert.equal(words.size,105233)
@@ -108,7 +114,7 @@ for(const rate of [.32,.5,1]){
  assert.equal(nearest(a),pedestrian)
  shoot(a);run(.5)
  assert.ok(pedestrian.hit)
- reset();targets[2].char='O';start();run(1.08/rate);assert.ok(rack.some(t=>t.double&&t.ch==='O'))
+ reset();targets[2].char='O';start();run(1.08/rate);assert.ok(drops.some(t=>t.double&&t.ch==='O'))
  reset();start();run(45)
  assert.ok(targets.length<42)
 }
@@ -149,11 +155,11 @@ for(const rate of [.32,.5,1]){
 console.log('Passed six slots, bridge approach, midair shots, portrait freeze, slow motion, fish bubbles, time cap, underwater banking, ocean floor and restart.')
 
 withTiles();start();assert.equal(pool.match(/[AEIOU]/g).length,12)
-chosen=[...'CAT'].map(ch=>({ch}));showRack();let savedFuel=remaining
+chosen=[...'CAT'].map(ch=>({ch}));showRack();remaining=32;let savedFuel=remaining
 clearTray('word');assert.equal(chosen.length,0);assert.equal(letters(),'RA')
-clearTray('bin');assert.equal(letters(),'');assert.equal(remaining,savedFuel)
+clearTray('bin');assert.equal(letters(),'');assert.equal(remaining,savedFuel+7)
 clearTray('word');assert.equal(word(),'CAT');assert.equal(letters(),'')
-clearTray('bin');assert.equal(letters(),'RA')
+clearTray('bin');assert.equal(letters(),'RA');assert.equal(remaining,savedFuel)
 clearTray('bin');expireUndo(performance.now()+2500);clearTray('bin');assert.equal(letters(),'')
 reset();start();distance=31;targets=[];streetLife()
 let jazz=targets.filter(t=>t.shop?.name==='JAZZ CLUB')
@@ -207,7 +213,7 @@ for(const side of [-1,1])for(const tap of [true,false]){
   canvas.onpointermove(input(422+side*57,205))
  }
  run(4)
- assert.ok(bike.hit)
+ assert.ok(bike.hit);if(!tap)tapDrop(drops[0])
  assert.equal(rack[0].ch,bike.char)
  assert.equal(worth(rack[0]),POINTS[bike.char]*(tap?1:2))
 }
@@ -226,12 +232,16 @@ for(const action of ['shoot','ram','one-space']){
    const p=targetPos(t)
    canvas.onpointerdown(input(p.x,p.y));canvas.onpointerup(input(p.x,p.y));run(.62)
   }
-  assert.equal(distance,start);assert.equal(letters(),'EW')
+  assert.ok(distance>start&&distance<start+4);assert.equal(letters(),'EW')
   run(1);assert.ok(distance>start)
  }else{
   if(action==='one-space')rack=[...'TRAIL'].map(ch=>({ch}))
   run(1.6)
-  assert.equal(letters(),action==='ram'?'WE':'TRAILW')
+  assert.equal(drops.length,2)
+  assert.equal(letters(),action==='ram'?'':'TRAIL')
+  tapDrop(drops[1]);tapDrop(drops[0])
+  assert.equal(letters(),action==='ram'?'EW':'TRAILE')
+  run(4);assert.equal(drops.length,0)
  }
 }
 reset();start();targets=[];spawn=nextCross=nextShop=999
@@ -242,7 +252,64 @@ const marker=distance
 for(let x of [136,150,164]){
  canvas.onpointerdown(input(x,132));canvas.onpointerup(input(x,132));run(.6)
 }
-assert.equal(letters(),'HOT');assert.equal(marker,distance)
+assert.equal(letters(),'HOT');assert.ok(distance>marker&&distance<marker+5)
+reset();start();rack=[...'RACING'].map(ch=>({ch}));remaining=54
+knockLoose(target(0,0,'car','I',1));run(.4)
+assert.equal(dropPos(drops[0]).x,W/2)
+tapDrop(drops[0]);assert.equal(drops.length,1)
+clearTray('bin');assert.equal(remaining,60);tapDrop(drops[0]);assert.equal(letters(),'I')
+clearTray('bin');assert.equal(remaining,60);clearTray('bin');assert.equal(remaining,60)
+takeOff();rack=[{ch:'Z'}];clearTray('bin');assert.equal(extra,5);clearTray('bin');assert.equal(extra,0)
+function dailySample(day,alt){
+ reset(day)
+ const signature=[opening,...shops,...facadeNames,...targets.map(t=>t.char),...rareLetters]
+ if(alt)rack=[...'RRR'].map(ch=>({ch}))
+ for(let i=0;i<35;i++){
+  if(alt)drawLetter(1)
+  signature.push(drawLetter())
+ }
+ takeOff()
+ return signature.concat(targets.map(t=>t.char),Array.from({length:14},()=>drawLetter(2)))
+}
+const sample=dailySample('2027-01-01',false)
+assert.deepEqual(sample,dailySample('2027-01-01',true))
+assert.notDeepEqual(sample,dailySample('2027-01-02',true))
+assert.equal(pace,.5)
+reset('')
+// Compare actual spawns with and without braking, steering, changing the bin
+// and using focus mode. Each stream must match from the first shop to the fish.
+function routeTrace(alternate){
+ reset(easternDay());start()
+ const seen=new Set(),trace={opening,facadeNames,shops,bikes:[],crossings:[],road:[],sky:[],fish:[]}
+ let seconds=0
+ while(state==='run'&&seconds++<500){
+  if(!launched())remaining=50
+  if(alternate){
+   drive={target:seconds%2?3.5:0,brake:seconds%3?.35:0}
+   rack=seconds%3?[...'TRK'].map(ch=>({ch})):[]
+   if(seconds%21===0)focusWord()
+  }
+  for(let i=0;i<10&&state==='run';i++){
+   run(.1)
+   for(const t of targets){
+    if(seen.has(t))continue
+    seen.add(t)
+    if(t.shop||t.jump)continue
+    const group=t.float?(t.type==='sky'?'sky':'fish'):t.cross?'crossings':t.type==='bike'?'bikes':'road'
+    trace[group].push(t.char)
+   }
+  }
+ }
+ assert.equal(state,'end')
+ assert.equal(stage,'dive')
+ assert.ok(trace.fish.length>=9&&trace.bikes.length>=3&&trace.sky.length===10)
+ closeModal()
+ return trace
+}
+assert.deepEqual(routeTrace(false),routeTrace(true))
+reset('')
+console.log('Passed daily full-route equivalence under different steering, braking, tile and slow-motion inputs.')
+console.log('Passed independent daily decks, reruns, day changes, full-bin drops, fuel and time caps.')
 console.log('Passed two grocery cart targets, full and partial catches, and rapid HOT taps.')
 function gestureRow(tiles,index,x,y,dx,dy,back=false){
  const tile=rowFor(tiles).children[index]

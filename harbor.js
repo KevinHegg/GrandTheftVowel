@@ -22,6 +22,7 @@ function floating(ch,i,kind){
 function takeOff(){
  distance=FINISH;stage='air';stageTime=0;launchScore=score
  remaining=FLIGHT+DIVE
+ cleared.word=cleared.bin=null
  shots=shots.filter(s=>s.t?.jump);targets=[...jumpLetters];streak=[];booms=[]
  // Two arcs with a gap for the player's silhouette. Seed both common letters and a wild.
  const spread=shuffled([ ...shuffled('AEIOU').slice(0,3), ...shuffled('BCDFGHKLMNPRSTVWY').slice(0,6),'*'])
@@ -54,7 +55,7 @@ function advanceHarbor(dt){
    const age=stageTime-f.start
    if(f.puffs<2&&age>=.91+f.puffs*.81){
     const mouth=fishPos(f)
-    const t=floating(drawLetter(),f.i*2+f.puffs,'bubble')
+    const t=floating(drawLetter(2),f.i*2+f.puffs,'bubble')
     t.bx=mouth.x/W+f.dir*.044;t.by=mouth.y/H-.018;t.rise=.078
     ++f.puffs;sound(300+f.puffs*60,850,.17,.065)
    }

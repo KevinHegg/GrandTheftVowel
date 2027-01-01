@@ -78,13 +78,23 @@ function clearTray(which){
  if(drag||portrait||state==='end'||$('modal').open)return
  const row=which==='word'?chosen:rack,save=cleared[which]
  if(row.length){
-  cleared[which]={tiles:row.splice(0),until:performance.now()+2400}
+  const tiles=row.splice(0),air=launched()
+  const points=tiles.reduce((sum,t)=>sum+worth(t),0)
+  const added=max(0,min(points,air?5-extra:CAP-remaining))
+  remaining+=added
+  if(air)extra+=added
+  cleared[which]={tiles,added,air,until:performance.now()+2400}
+  toast(added?'+'+Number(added.toFixed(1))+(air?' SEC':' FUEL'):!points?'BLANKS CLEARED':air?'TIME BONUS USED':'TANK FULL',950)
   sound(480,180,.11)
  }else if(save&&performance.now()<save.until){
+  if(save.air!==launched()||remaining<=save.added)return
+  remaining-=save.added
+  if(save.air)extra-=save.added
   row.push(...save.tiles);cleared[which]=null
+  toast('CLEAR UNDONE',700)
   sound(240,580,.12)
  }else return
- start();focusWord();showRack()
+ start();focusWord();showRack();hud()
 }
 function clearLabel(which,row){
  const b=$(which==='word'?'clearWord':'clearBin')
@@ -96,7 +106,7 @@ function clearLabel(which,row){
  $(which+'Action').textContent=undo?'UNDO':'CLEAR'
 }
 function expireUndo(now){
- for(const which of ['word','bin'])if(cleared[which]&&now>=cleared[which].until){
+ for(const which of ['word','bin'])if(cleared[which]&&(now>=cleared[which].until||remaining<=cleared[which].added)){
   cleared[which]=null;clearLabel(which,which==='word'?chosen:rack)
  }
 }

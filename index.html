@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="touch-icon.png">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=9"></head>
+<link rel="stylesheet" href="style.css?v=10"></head>
 <body>
 <main id="game">
 <div id="scene">
@@ -25,7 +25,7 @@
 <header>
 <canvas id="logo" width="330" height="140" aria-label="Grand Theft Vowel"></canvas>
 <div class="dash">
-<div class="points">SCORE <b id="score">0000</b></div>
+<button class="points" id="crewOpen" title="Crews and Daily Heist" aria-label="Crews and Daily Heist"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v5c0 10-12 10-12 0zM6 6H2c0 5 2 6 5 6m11-6h4c0 5-2 6-5 6m-5 5v4m-5 0h10"/></svg><span id="crewMode">CREWS</span><b id="score" aria-label="Score">0000</b></button>
 <div class="fuel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21h14M5 21V4q0-2 2-2h6q2 0 2 2v17M5 10h10m0 3h2q2 0 2 2v2q0 3 3 1V8l-4-4m4 6h-2V7"/></svg><div class="meter"><div id="gas"></div></div><b id="fuel"></b></div>
 </div>
 <div class="tools">
@@ -60,7 +60,7 @@
 <g stroke="#ffe059" stroke-width="6"><path d="M20 131Q0 56 85 22L122 16M103 5l20 11-16 17M270 53q20 75-65 109l-37 6m19 11-20-11 16-17"/></g></svg>
 </div>
 <div id="prompt">
-<div class="buildLine"><small id="status"></small><span id="version">v9</span>
+<div class="buildLine"><small id="status"></small><span id="version">v10</span><button id="portraitCrew">CREWS</button>
 <button id="refresh" type="button" aria-label="Reload latest game version" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 1 0-1 7M20 4v6h-6"/></svg></button></div>
 <h1>Turn to landscape</h1><p id="resumeText"></p></div>
 <section id="guide" aria-label="How to play">
@@ -72,4 +72,31 @@
 <canvas id="sharedCard" role="img" width="1080" height="1080"></canvas>
 <button id="playChallenge" autofocus>PLAY GRAND THEFT VOWEL</button>
 </dialog>
-<script src="words.js"></script><script src="art.js?v=9"></script><script src="harbor.js?v=9"></script><script src="letters.js?v=9"></script><script src="results.js?v=9"></script><script src="sound.js?v=9"></script><script src="game.js?v=9"></script><script src="screen.js?v=9"></script></body></html>
+<dialog id="crews" aria-labelledby="crewTitle">
+<div class="crewHead"><div><small id="crewLabel">GRAND THEFT VOWEL</small><h2 id="crewTitle">Daily Heist</h2></div><button aria-label="Close crews" id="crewClose" autofocus>×</button></div>
+<section id="crewIntro">
+<p id="crewText">Race the same streets for the same letters. Your best score of the day counts. No account needed.</p>
+<form id="crewForm" autocomplete="off">
+<div class="fields"><label id="groupLabel">Crew name<input required maxlength="24" id="groupName" placeholder="The Outlaws"></label>
+<label>Your nickname<input required maxlength="16" id="nickName" placeholder="Roadrunner"></label></div>
+<button class="go" id="createCrew">CREATE CREW</button>
+</form>
+<p class="fine">Anyone with the invite link can join and see nicknames and scores. Use the same browser or Home Screen app to keep your identity.</p>
+</section>
+<section id="crewBoard" hidden>
+<div class="boardTools"><div id="period"><button data-range="daily">Today</button><button data-range="weekly">This week</button><button data-range="alltime">All time</button></div>
+<button id="refreshBoard" aria-label="Refresh scores">↻</button></div>
+<ol id="standings" aria-label="Crew leaderboard"></ol>
+<p id="crewDetails" class="fine"></p>
+<div class="crewActions"><button class="go" id="startDaily">PLAY DAILY HEIST</button><button id="invite">Invite friends</button></div>
+<input readonly aria-label="Invite link" hidden id="inviteLink">
+</section>
+<div id="crewNotice" role="status"></div>
+<div class="crewFoot"><button id="switchCrew">My crews</button><button id="solo">Free drive</button></div>
+<section id="crewList" hidden>
+<div id="myTeams"></div>
+<form id="useLink"><label>Paste a crew invite<input id="linkField" required placeholder="https://…" autocomplete="off"></label><button>Join</button></form>
+<button id="newCrew">+ Create a crew</button>
+</section>
+</dialog>
+<script src="words.js"></script><script src="art.js?v=10"></script><script src="harbor.js?v=10"></script><script src="letters.js?v=10"></script><script src="results.js?v=10"></script><script src="sound.js?v=10"></script><script src="crews.js?v=10"></script><script src="game.js?v=10"></script><script src="screen.js?v=10"></script></body></html>

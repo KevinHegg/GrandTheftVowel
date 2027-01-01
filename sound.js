@@ -68,7 +68,7 @@ function driveMix(speed,rate,phase,slow,held,charge){
 function updateAudio(){
  if(!mixer)return
  const m=mixer,now=audio.currentTime
- const active=on&&state==='run'&&!portrait&&!document.hidden&&!$('modal').open&&!$('challenge').open
+ const active=on&&state==='run'&&!portrait&&!document.hidden&&!$('modal').open&&!$('challenge').open&&!$('crews').open
  if(active!==m.active){
   m.active=active;m.last=-1
   m.master.gain.setTargetAtTime(active?1:0,now,active?.026:.009)
