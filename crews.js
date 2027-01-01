@@ -92,7 +92,7 @@ function showBoard(data){
  if(state==='end'&&dailyDay&&runTeam===crewStore.active)$('runBoard').textContent='CREWS'
  const date=new Date(data.today+'T12:00:00Z').toLocaleDateString('en-US',{timeZone:'UTC',month:'short',day:'numeric'})
  crewView(data.name,'DAILY HEIST  /  '+date.toUpperCase(),'crewBoard')
- const active=dailyDay&&state==='run'
+ const active=dailyDay&&state==='run'&&runTeam===crewStore.active
  $('startDaily').textContent=active?'RESUME HEIST':state==='run'?'REPLACE RUN WITH DAILY':'PLAY DAILY HEIST'
  $('startDaily').onclick=()=>{
   if(active){crewDialog.close();return}
@@ -174,6 +174,10 @@ function initCrews(){
  $('crewOpen').onclick=$('portraitCrew').onclick=()=>openCrews()
  $('crewClose').onclick=()=>crewDialog.close()
  crewDialog.onclose=()=>{
+  // An invite opened mid-run must not change the destination of that run.
+  if(dailyDay&&state==='run'&&runTeam!==crewStore.active){
+   crewStore.active=runTeam;saveTeams()
+  }
   viewId++;previous=performance.now();acc=0
   if(!portrait&&storedDialog)layout()
   updateAudio()
@@ -195,9 +199,13 @@ function initCrews(){
   if(id)loadCrew(id);else noteCrew('Paste the full link from your friend.')
  }
  for(const b of $('period').children)b.onclick=()=>{range=b.dataset.range;drawRanks()}
- const id=inviteId(location.hash)
- if(id||location.hash==='#crews'){
+ function followInvite(){
+  const id=inviteId(location.hash)
+  if(!id&&location.hash!=='#crews')return
   history.replaceState(null,'',location.pathname+location.search)
   openCrews(id)
  }
+ // An invite opened in the current tab can change only the fragment.
+ window.addEventListener('hashchange',followInvite)
+ followInvite()
 }

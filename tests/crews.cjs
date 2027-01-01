@@ -49,6 +49,15 @@ async function test(){
  assert.equal(run('crewStore.teams[id].pending'),undefined)
  await run('postDaily(day,50)')
  assert.equal(controls.runBoard.textContent,'RANK #1')
+ const events={}
+ context.window={addEventListener(name,fn){events[name]=fn}}
+ context.location={hash:'',pathname:'/game',search:'?v=10'}
+ context.history={replaceState(){context.location.hash=''}}
+ run('openCrews=code=>{crewStore.active=code};initCrews()')
+ context.location.hash='#crew='+key
+ events.hashchange()
+ assert.equal(run('crewStore.active'),key)
+ assert.equal(context.location.hash,'')
  console.log('Passed invite privacy, ties, unplayed vs zero, timespans, offline retry and highest-score retention.')
 }
 test().catch(e=>{console.error(e);process.exitCode=1})
