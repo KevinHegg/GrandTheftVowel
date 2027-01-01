@@ -10,7 +10,7 @@ Free drives start at **Scenic**. Tap Pause to choose Scenic, Cruise or Fast. The
 
 Tap **Crews** beside the score or on the portrait screen. Enter a crew name and nickname, then use **Invite friends**. Friends can open the invite or paste it under **Have an invite?** or **My crews** in the Home Screen app. Anyone with the invite can join and see the board. No email or account is required. Keep using the same browser or installed app. Clearing site data loses the local player key.
 
-**Play Daily Heist** gives every crew the same Cruise route, letters, shop names, bikes, flight and fish draws. A new route opens at midnight Eastern. Try as often as you like. Your highest completed score counts. Today, This week (Monday onward) and All time each show your best run in that period. Tied players share a rank. Free drives stay random and unranked.
+**Play Daily Heist** gives every crew the same route at **Scenic** speed. Everyone gets the same letters, shop names, bikes, flight and fish draws. A new route opens at midnight Eastern. Try as often as you like. Your highest completed score counts. Today, This week (Monday onward) and All time each show your best run in that period. Tied players share a rank. Free drives stay random and unranked.
 
 The score service stores crew names, player keys, nicknames and best daily scores in Cloudflare D1. Scores are self-reported for friendly competition. The game retries a pending best score when you reopen the board. Yesterday’s challenge closes 30 minutes after midnight for runs already underway. Scorecard links never include a crew invite or submit a score.
 

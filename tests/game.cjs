@@ -29,7 +29,12 @@ assert.ok($('modal').innerHTML.includes('<button aria-pressed="true">Scenic</but
 $('resume').onclick();assert.equal(state,'run')
 pause();assert.ok($('modal').innerHTML.includes('RESUME'))
 $('retry').onclick();assert.equal(state,'ready');assert.equal(pace,.32)
-reset(easternDay());assert.equal(pace,.5)
+pace=1
+reset(easternDay());assert.equal(pace,.32)
+pause();assert.ok($('modal').innerHTML.includes('Daily Heist · Scenic'))
+assert.ok(!$('modal').innerHTML.includes('aria-pressed'));closeModal()
+reset('');assert.equal(pace,1)
+pace=.32
 reset('');assert.equal(pace,.32)
 portrait=true;$('refresh').onclick()
 assert.ok(location.href.startsWith('https://example.org/GrandTheftVowel/?refresh='))
@@ -302,7 +307,7 @@ function dailySample(day,alt){
 const sample=dailySample('2027-01-01',false)
 assert.deepEqual(sample,dailySample('2027-01-01',true))
 assert.notDeepEqual(sample,dailySample('2027-01-02',true))
-assert.equal(pace,.5)
+assert.equal(pace,.32)
 reset('')
 // Compare actual spawns with and without braking, steering, changing the bin
 // and using focus mode. Each stream must match from the first shop to the fish.
@@ -494,4 +499,44 @@ assert.ok(cruise.hz>brake.hz&&hold.motor>0&&hold.hz<cruise.hz&&hold.traffic>0)
 assert.equal(driveMix(16,.5,'dive',1,false,.5).motor,0)
 assert.equal(driveMix(16,.5,'air',1,false,.5).traffic,0)
 console.log('Passed throttle, braking, idle and sound transitions.')
+// The same inputs must traverse the same route at different refresh rates.
+function simulateFrames(hz,jitter=0){
+ reset(easternDay());start()
+ const path=[]
+ for(let second=0;second<12;second++){
+  if(second===1)drive={target:3,brake:.15}
+  if(second===3)drive=null
+  if(second===4)focusWord()
+  if(second===9)drive={target:-3,brake:.5}
+  if(second===11)drive=null
+  for(let i=0;i<hz;i++){
+   const last=clock
+   advanceFrame(1/hz+(i%2?jitter:-jitter))
+   if(hz===120||hz===60)assert.ok(clock>last)
+  }
+  path.push([distance,car.x,car.speed,remaining,clock,motion,targets.map(t=>t.char).join('')])
+ }
+ return path
+}
+const smooth=simulateFrames(60)
+for(const hz of [30,60,90,120])assert.deepEqual(simulateFrames(hz,.00035),smooth)
+reset(easternDay());start()
+advanceFrame(.2)
+assert.ok(clock>0&&clock<=.05001)
+for(let j=0;j<30;j++)advanceFrame(1/60)
+assert.ok(Math.abs(clock-.7)<.00001)
+const beforePause=distance
+pause();assert.ok($('modal').open);run(5);assert.equal(distance,beforePause)
+$('resume').onclick();assert.equal(acc,0)
+advanceFrame(1/60);assert.ok(clock<.72)
+advanceFrame(.25)
+reset('');assert.equal(acc,0)
+start();drive={target:5,brake:0}
+for(let i=0;i<1200;i++){
+ if(i%50===0){drive.target*=-1;focusWord()}
+ physics(STEP)
+ assert.ok(streak.length<=66)
+}
+reset()
+console.log('Passed daily steering, braking and slow motion at 30/60/90/120 Hz, jitter, stall recovery, pause and reset.')
 `)

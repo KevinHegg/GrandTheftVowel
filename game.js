@@ -4,7 +4,8 @@ const car={},held=new Map(),keyset=new Set(),pool='AAABCCDDEEEFGHHIIJKLLMNNNOOPQ
 let nextCross,nextShop,booms=[],state,remaining,distance,clock=0,carTime,score,best=0,log,rack,chosen,deck,targets,shots,fx,streak,aim,aiming,turret,kick,serial,spawn,ammo,cool,reload,shake,flash,messageUntil=0
 try{best=Number(localStorage.getItem('gtv-best-v1'))||0}catch{}
 const paces=[['Scenic',.32],['Cruise',.5],['Fast',1]]
-let pace=paces[0][1]
+const [scenicName,scenicPace]=paces[0]
+let pace=scenicPace
 try{const saved=Number(localStorage.getItem('gtv-road-pace'));if(paces.some(p=>p[1]===saved))pace=saved}catch{}
 // Slow road time, fuel use and ambient animation while the player works on tiles.
 // Pointer tracking, steering and the cannon stay responsive.
@@ -72,10 +73,11 @@ function cityMix(){
  nextBike=32;bikeSide=randomItem([-1,1]);rareLetters=shuffled('QJZXK')
 }
 function reset(day=dailyDay){
+ acc=0;previous=performance.now()
  if(!dailyDay)freePace=pace
  dailyDay=day
  runTeam=day?crewStore.active:null
- pace=day ? .5 : freePace
+ pace=day ? scenicPace : freePace
  routeRandom=day?seeded(day,0):Math.random
  dailyDecks=day?[1,2,3].map(i=>({draw:seeded(day,i),bag:[]})):null
  drops=[]
@@ -378,10 +380,10 @@ $('bomb').onclick=()=>{
 function openModal(html){
  clearInput();$('modal').innerHTML=html;$('modal').showModal();updateAudio()
 }
-function closeModal(){$('modal').close()}
+function closeModal(){$('modal').close();previous=performance.now();acc=0}
 function pause(){
  if($('modal').open||$('crews').open||state==='end')return
- const speedButtons=dailyDay?'<strong>Daily Heist · Cruise</strong>':paces.map(([name,rate])=>'<button aria-pressed="'+(rate===pace)+'">'+name+'</button>').join('')
+ const speedButtons=dailyDay?'<strong>Daily Heist · '+scenicName+'</strong>':paces.map(([name,rate])=>'<button aria-pressed="'+(rate===pace)+'">'+name+'</button>').join('')
  openModal(`<section class="pausePanel">
   <div class="pauseTop">
    <h2>${state==='ready'?'How to play':'Paused'}</h2>
@@ -728,12 +730,22 @@ function populate(){
  targets.push(target(type==='car'?lane:side*6,spawn-distance,type,drawLetter(),type==='sign'?(id%2?3.45:4.8):2.45,id))
  spawn+=11+rnd(id+9)*4
  }
- targets=targets.filter(t=>t.z>-5&&t.z<75)
 }
+// Compact in place, preserving draw order and references to active targets.
+function retain(list,keep){
+ let write=0
+ for(let i=0;i<list.length;i++){
+  const item=list[i]
+  if(keep(item))list[write++]=item
+ }
+ if(write!==list.length)list.length=write
+}
+const liveShot=s=>!s.done,liveParticle=p=>p.life>0
+const liveMark=s=>s.z>-3.25,liveDrop=d=>d.age<2.95,liveBoom=b=>b.age<.76
 function physics(dt){
  if(state!=='run'||portrait||$('modal').open||$('crews').open)return
  advancePace(dt)
- if(drops.length)drops=drops.filter(d=>(d.age+=dt*motion)<2.95)
+ if(drops.length){for(const d of drops)d.age+=dt*motion;retain(drops,liveDrop)}
  if(!launched()){
   remaining-=dt*motion
   if(remaining<.000001){finish();return}
@@ -758,10 +770,16 @@ function physics(dt){
   if(state==='end')return
  }else{
  distance+=u.speed*travel
- if(abs(force)>23&&u.speed>7)for(let d of [-1,1])streak.push({x:u.x+d*.92,z:0})
+ // Emit marks by distance, so slow motion never stacks hundreds in one spot.
+ if(abs(force)>23&&u.speed>7&&(!streak.length||streak[streak.length-1].z<=-.10)){
+  streak.push({x:u.x-.92,z:0},{x:u.x+.92,z:0})
+ }
  for(let s of streak)s.z-=travel*u.speed
- streak=streak.filter(s=>s.z>-3.25)
- for(let t of targets){
+ if(streak.length)retain(streak,liveMark)
+ // Keep active targets in their original order while advancing them.
+ let kept=0
+ for(let i=0;i<targets.length;i++){
+ const t=targets[i]
  if(t.type==='bike'){
   t.age+=travel
   const passing=clamp((t.age-.74)/.73,0,1)
@@ -770,9 +788,12 @@ function physics(dt){
   t.vx=(lane-t.x)/max(.00001,travel)
   t.lean=clamp(t.vx*.095,-.2,.2);t.x=lane
  }
- if(t.jump)continue // The gantry stays in screen space until splashdown.
- t.z+=(t.v-u.speed)*travel
- if(t.shop)continue
+ // The gantry stays in screen space until splashdown.
+ if(!t.jump)t.z+=(t.v-u.speed)*travel
+ if(t.z<=-5||t.z>=75)continue
+ if(i!==kept)targets[kept]=t
+ kept++
+ if(t.jump||t.shop)continue
  if(t.cross){
   if(t.z<t.startZ&&(!t.hit||t.cart)){
    t.vx+=(t.cross-t.vx)*(1-Math.exp(-travel*10))
@@ -791,9 +812,10 @@ function physics(dt){
   }
   u.vx=-d*(t.type==='car'?3.6:1.8)
   u.speed*=t.type==='car'?.76:.91;shake=.95;sound(125,44,.2,.07,'square')
-  burst(proj(t.x,t.z).x,proj(t.x,t.z).y,'#ffd644')
+  const impact=proj(t.x,t.z);burst(impact.x,impact.y,'#ffd644')
  }
  }
+ if(targets.length!==kept)targets.length=kept
  populate()
  if(distance>=FINISH)takeOff()
  else if(stage==='road'&&distance>=BRIDGE){
@@ -816,11 +838,16 @@ function physics(dt){
  else{let p=proj(s.x,s.z,s.y);burst(p.x,p.y,'#ffe088',5)}
  s.done=true
  }}
- shots=shots.filter(s=>!s.done);booms=booms.filter(b=>(b.age+=dt)<.76)
- if(!kick){let p=aim||{x:W/2,y:horizon},m=muzzle();turret+=(Math.atan2(p.x-m.x,max(1,m.y-p.y))-turret)*(1-Math.exp(-dt*13))}
+ if(shots.length)retain(shots,liveShot)
+ if(booms.length){for(const b of booms)b.age+=dt;retain(booms,liveBoom)}
+ if(!kick){
+  const m=muzzle(),tx=aim?aim.x:W/2,ty=aim?aim.y:horizon
+  turret+=(Math.atan2(tx-m.x,max(1,m.y-ty))-turret)*(1-Math.exp(-dt*13))
+ }
  for(let p of fx){p.x+=dt*p.vx;p.y+=dt*p.vy;p.vy+=dt*230;p.life-=dt}
- fx=fx.filter(p=>p.life>0)
+ if(fx.length)retain(fx,liveParticle)
 }
+const renderList=[],backToFront=(a,b)=>b.z-a.z
 function render(){
  paintFrame++
  c.save();if(shake)c.translate(round(2*shake*sin(clock*111)),round(2*shake*cos(clock*97)))
@@ -830,10 +857,16 @@ function render(){
  if(stage==='bridge')paintBridge()
  else city()
  for(let s of streak){let a=proj(s.x,s.z),b=proj(s.x,s.z+.15);line(a.x,a.y,b.x,b.y,'#130f24a0',a.s*.17)}
- for(let t of targets.slice().sort((a,b)=>b.z-a.z))if(t.z>-3.8){
-  if(t.jump)continue
-  if(t.shop){if(!t.slot&&t.z<32)marquee(t)}
-  else if(t.z<(t.cross?33:37))board(t)
+ renderList.length=0
+ for(const t of targets){
+  if(t.jump||t.z<=-3.8||t.z>=(t.shop?32:t.cross?33:37))continue
+  if((t.shop||t.cart) ? t.slot : t.hit)continue
+  renderList.push(t)
+ }
+ renderList.sort(backToFront)
+ for(const t of renderList){
+  if(t.shop)marquee(t)
+  else board(t)
  }
  let player=proj(car.x,0);player.y+=sin(carTime*23)*.5*car.speed/16
  vehicle(player,teal,car.lean,true)
@@ -906,7 +939,23 @@ $('refresh').onclick=()=>{
  url.searchParams.set('refresh',Date.now())
  location.replace(url.href)
 }
+// Keep the same 120 Hz collision clock on every display. Round to the nearest
+// tick so small timestamp errors at 60 Hz do not alternate one and three steps.
+// Spread catch-up over several frames after a stall instead of one large jump.
+const STEP=1/120,MAX_STEPS=6
 let previous=performance.now(),acc=0,lastSecond=-1
+function advanceFrame(dt){
+ if(state!=='run'){clock+=dt;acc=0;return}
+ acc=min(acc+dt,.25)
+ // On subsequent frames repay at most one extra tick at a time.
+ const steps=min(MAX_STEPS,round(dt/STEP)+1,round(acc/STEP))
+ for(let i=0;i<steps;i++){
+  clock+=STEP*motion
+  physics(STEP)
+  if(state!=='run'){acc=0;return}
+ }
+ acc-=steps*STEP
+}
 function layout(){
  const next=narrow.matches
  if(next!==portrait){clearInput();previous=performance.now();acc=0;toast('',0)}
@@ -934,15 +983,14 @@ function layout(){
 }
 function frame(now){
  let dt=clamp((now-previous)/1000,0,.25);previous=now
- if(!portrait&&!narrow.matches&&!$('modal').open&&!$('challenge').open&&!$('crews').open&&state!=='end'){
-  clock+=dt*motion;acc+=dt
-  while(acc>=1/120){physics(1/120);acc-=1/120}
+ if(!document.hidden&&!portrait&&!narrow.matches&&!$('modal').open&&!$('challenge').open&&!$('crews').open&&state!=='end'){
+  advanceFrame(dt)
   if(spelling)$('focusBar').style.transform='scaleX('+(spelling/SPELL_SECONDS)+')'
   if(lastSecond!==Math.ceil(remaining)){lastSecond=Math.ceil(remaining);hud()}
   expireUndo(now)
   if(now>messageUntil&&$('message').textContent)$('message').textContent=''
   render()
- }
+ }else acc=0
  updateAudio()
  requestAnimationFrame(frame)
 }

@@ -4,22 +4,24 @@ const lettering=new Map(),letterMetrics=new Map()
 let paintFrame=0
 function streetText(key,name,x,y,size,color,font='Heavy',vertical=false){
  c.save()
- c.font=size+'px '+font;c.textBaseline='middle';c.textAlign='center'
+ c.textBaseline='middle';c.textAlign='center'
  const m=c.getTransform(),sx=W/canvas.width,sy=H/canvas.height
- // Measure once per font and label, then scale the touch boxes as the car moves.
- const metrics=font+':'+name
- let widths=letterMetrics.get(metrics)
- if(!widths){
+ // Lay out a label once. Motion only changes its origin and scale.
+ const keyName=font+':'+name
+ let metrics=letterMetrics.get(keyName)
+ if(!metrics){
   c.font='100px '+font
-  widths=[...name].map(l=>c.measureText(l).width/100)
-  letterMetrics.set(metrics,widths)
-  c.font=size+'px '+font
+  const widths=[...name].map(l=>c.measureText(l).width/100)
+  metrics={widths,total:widths.reduce((sum,w)=>sum+w,0)}
+  letterMetrics.set(keyName,metrics)
  }
- widths=widths.map(w=>w*size)
- let left=x-widths.reduce((a,b)=>a+b,0)/2
+ c.font=size+'px '+font
+ const unit=size*Math.hypot(m.a*sx,m.b*sy),h=size*Math.hypot(m.c*sx,m.d*sy)
+ let left=x-metrics.total*size/2
  for(let i=0;i<name.length;i++){
-  const dx=vertical?x:left+widths[i]/2,dy=vertical?y+i*size:y
-  left+=widths[i]
+  const width=metrics.widths[i]
+  const dx=vertical?x:left+width*size/2,dy=vertical?y+i*size:y
+  left+=width*size
   const id=key+'-'+i
   let t=lettering.get(id)
   if(name[i]===' ')continue
@@ -27,9 +29,10 @@ function streetText(key,name,x,y,size,color,font='Heavy',vertical=false){
    t={painted:true,char:name[i],type:'letter',z:9,x:0,v:0,vx:0,hit:false}
    lettering.set(id,t)
   }
-  const w=widths[i]*Math.hypot(m.a*sx,m.b*sy),h=size*Math.hypot(m.c*sx,m.d*sy)
   t.frame=paintFrame
-  t.point={x:(m.a*dx+m.c*dy+m.e)*sx,y:(m.b*dx+m.d*dy+m.f)*sy,r:max(3,h*.52),width:w,height:h,s:h}
+  const p=t.point??={}
+  p.x=(m.a*dx+m.c*dy+m.e)*sx;p.y=(m.b*dx+m.d*dy+m.f)*sy
+  p.r=max(3,h*.52);p.width=width*unit;p.height=p.s=h
   c.fillStyle=t.hit?'#27123688':color;c.fillText(name[i],dx,dy)
  }
  c.restore()

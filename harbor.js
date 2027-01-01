@@ -40,6 +40,13 @@ function dive(){
  }
  sound(280,28,.55,.17,'sawtooth');sound(95,52,.88,.16)
 }
+const swimming=f=>stageTime-f.start<5.65
+function inWater(t){
+ if(t.hit)return false
+ if(floatPos(t).y>H*.17)return true
+ for(const s of shots)if(s.t===t)return true
+ return false
+}
 function advanceHarbor(dt){
  // Touch down just before the scorecard so the last beat is visible.
  if(stage==='dive')depth=min(1,depth+(1-depth)*dt/max(dt,remaining-1.15))
@@ -60,8 +67,7 @@ function advanceHarbor(dt){
     ++f.puffs;sound(300+f.puffs*60,850,.17,.065)
    }
   }
-  swimmers=swimmers.filter(f=>stageTime-f.start<5.65)
-  targets=targets.filter(t=>!t.hit&&(floatPos(t).y>H*.17||shots.some(s=>s.t===t)))
+  retain(swimmers,swimming);retain(targets,inWater)
   if(remaining<.00001){depth=1;finish()}
  }
 }
@@ -340,8 +346,8 @@ function headlights(p,power){
 }
 function dimBoard(){
  const shade=$('shade')
- if(stage!=='dive'){shade.hidden=true;return}
- shade.hidden=false
+ if(stage!=='dive'){if(!shade.hidden)shade.hidden=true;return}
+ if(shade.hidden)shade.hidden=false
  const power=batteryPower(),p=flyingCar()
  // Use a small, smooth light mask in front of the whole playfield, including the trays.
  const width=640,height=round(width*H/W)

@@ -121,7 +121,7 @@ function drawRanks(){
  $('crewDetails').textContent=({daily:'Same letters for everyone. Best run wins. Resets at midnight Eastern.',weekly:'Best daily score since Monday at midnight Eastern.',alltime:'Highest Daily Heist score each driver has posted.'})[range]
 }
 async function shareCrew(){
- const url=playLink+'?v=14#crew='+crewStore.active
+ const url=playLink+'?v=15#crew='+crewStore.active
  if(navigator.share)try{await navigator.share({url});return}catch(e){if(e.name==='AbortError')return}
  try{await navigator.clipboard.writeText(url);noteCrew('Invite link copied.')}
  catch{
