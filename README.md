@@ -4,6 +4,8 @@
 
 Steer down a neon boulevard and steal letters to spell words before the fuel runs out. Play in landscape. Turning the phone upright pauses the game and opens the instruction cards.
 
+Free drives start at **Scenic**. Tap Pause to choose Scenic, Cruise or Fast. The game remembers your choice on this device.
+
 ## Crews and Daily Heist
 
 Tap **Crews** beside the score or on the portrait screen. Enter a crew name and nickname, then use **Invite friends**. Friends can open the invite or paste it under **Have an invite?** or **My crews** in the Home Screen app. Anyone with the invite can join and see the board. No email or account is required. Keep using the same browser or installed app. Clearing site data loses the local player key.

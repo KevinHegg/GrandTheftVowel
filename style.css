@@ -114,13 +114,29 @@ header{gap:clamp(12px,2vw,32px);padding-top:2px}
 #bomb,#fire{width:clamp(46px,min(8.3vw,19dvh),92px)}
 #bomb{width:clamp(43px,min(6.8vw,16dvh),76px)}
 #full[aria-pressed=true]{color:#61edca}
-dialog .speeds{display:flex;gap:7px;margin:6px 0 14px}
-.speeds button{flex:1;padding:9px 4px;background:#191532;color:#f5eaff;border:1px solid #766493;border-radius:10px;font-size:17px}
+/* Keep the speed selector, tips and actions together on short landscape screens. */
+#modal:has(.pausePanel){
+ width:min(540px,calc(96vw - env(safe-area-inset-left) - env(safe-area-inset-right)));
+ max-height:calc(100dvh - 18px);padding:clamp(9px,4dvh,20px) clamp(12px,3vw,24px);
+ padding-bottom:clamp(14px,5dvh,24px)
+}
+.pausePanel{--tap:clamp(34px,13dvh,46px)}
+.pauseTop,.pausePanel .actions{display:flex;align-items:center;gap:12px}
+.pauseTop h2{font-size:clamp(16px,3.5vw,21px);margin:0}
+.speeds{display:flex;flex:1;justify-content:end;align-items:center;gap:7px;min-height:var(--tap)}
+.speeds button{flex:1;max-width:104px;min-height:var(--tap);background:#191532;color:#f5eaff;border:1px solid #766493;border-radius:10px;font-size:17px}
 .speeds button[aria-pressed=true]{background:#ffda64;color:#25152e;border-color:#fff1a6}
-dialog h3{font:15px Bar;letter-spacing:1.4px;color:#e9dbff;margin:10px 0 4px}
-dialog .actions{display:flex;gap:12px;align-items:center}
-dialog .actions .cta{width:65%}
-dialog .actions .alt{width:35%;padding:6px}
+.pausePanel dl{display:grid;grid-template-columns:auto 1fr;gap:clamp(3px,calc(5dvh - 9px),11px) 1em;
+ margin:clamp(6px,calc(8dvh - 13px),22px) 0;font:clamp(14px,min(4.8dvh,3.4vw),18px)/1.2 sans-serif}
+.pausePanel dt{font-weight:bold;color:#7bfcd5}
+.pausePanel dd{margin:0}
+.pausePanel .actions button{min-height:var(--tap);margin:0;padding:0}
+.pausePanel .cta{flex:2}
+.pausePanel .alt{flex:1;border:1px solid #766493;border-radius:10px}
+@media(max-height:250px){
+ #modal:has(.pausePanel){padding-block:7px 12px}
+ .pausePanel dl{line-height:1.1;row-gap:1px;margin-block:5px}
+}
 dialog.install{width:min(90vw,500px)}
 .install li{margin:8px 0;font:16px/1.38 system-ui}
 .install ol{padding-left:22px}
@@ -144,7 +160,6 @@ dialog.install{width:min(90vw,500px)}
  #console{padding:5px 7px 9px;row-gap:8px}
  .dash{padding-block:4px}.tools button{width:34px}
  dialog h2{font-size:18px;margin:0 0 5px}dialog p{font-size:14px;margin:5px 0;line-height:1.25}dialog .cta{margin:7px 0 4px}
- .speeds button{padding:6px 0}dialog .speeds{margin-bottom:6px}
 }
 
 footer.tight #tip,footer.tight #hint{display:none}
@@ -155,14 +170,8 @@ footer.tight #tip,footer.tight #hint{display:none}
  .points{position:absolute;left:calc(var(--side) + min(16vw,34dvh,215px) + 1.6vw)}
  .fuel{width:clamp(115px,17vw,185px)}
 }
-@media (orientation:landscape) and (max-height:420px){
- dialog .actions .cta{margin:3px 0 6px}
- dialog .speeds{margin:4px 0 7px}
- dialog h3{margin:5px 0 3px}
-}
 @media (orientation:landscape) and (max-height:345px){
  dialog:not(.install){max-height:97dvh;padding:9px 16px}
- dialog .actions{position:sticky;bottom:0;background:#211939}
  .install li{font-size:15px;margin:5px 0}
 }
 

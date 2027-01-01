@@ -4,7 +4,7 @@ const car={},held=new Map(),keyset=new Set(),pool='AAABCCDDEEEFGHHIIJKLLMNNNOOPQ
 let nextCross,nextShop,booms=[],state,remaining,distance,clock=0,carTime,score,best=0,log,rack,chosen,deck,targets,shots,fx,streak,aim,aiming,turret,kick,serial,spawn,ammo,cool,reload,shake,flash,messageUntil=0
 try{best=Number(localStorage.getItem('gtv-best-v1'))||0}catch{}
 const paces=[['Scenic',.32],['Cruise',.5],['Fast',1]]
-let pace=.5
+let pace=paces[0][1]
 try{const saved=Number(localStorage.getItem('gtv-road-pace'));if(paces.some(p=>p[1]===saved))pace=saved}catch{}
 // Slow road time, fuel use and ambient animation while the player works on tiles.
 // Pointer tracking, steering and the cannon stay responsive.
@@ -382,7 +382,24 @@ function closeModal(){$('modal').close()}
 function pause(){
  if($('modal').open||$('crews').open||state==='end')return
  const speedButtons=dailyDay?'<strong>Daily Heist · Cruise</strong>':paces.map(([name,rate])=>'<button aria-pressed="'+(rate===pace)+'">'+name+'</button>').join('')
- openModal('<h2>'+ (state==='ready'?'How to play':'Paused')+'</h2><h3>DRIVING SPEED</h3><div class="speeds">'+speedButtons+'</div><p><strong>Drive.</strong> Drag to steer. Pull down to brake. Release to recenter. Watch the crosswalks for chickens and pedestrians. Ram a vowel or catch a motorcycle to double its letter. Shoot for normal points. Collisions toss letters into the middle. Tap a falling tile to keep it or let it go. Carts drop both tiles.</p><p><strong>Shoot.</strong> Tap a target or steal individual letters from storefronts, carts and the JUMP sign. The cannon can also aim for you. A bomb grabs up to 3 letters. Bank a word to reload it.</p><p><strong>Spell.</strong> Pickups fill the leftmost empty BIN slot. Tap a tile to fill the first gap in the other row. Drag to place or swap tiles. Leave gaps between words. Bank scores one highlighted word of 3–9 letters. It checks WORD first, then BIN, from left to right. ★ matches automatically for zero points.</p><p><strong>Fuel.</strong> Drag a tile out of the trays. Release when it glows green for one second per point. Clear trades the whole row for fuel. Undo returns the letters and takes back the fuel.</p><p><strong>Jump.</strong> Reach the bridge edge at 400 m. Grab letters in midair and pop fish bubbles underwater. Bank before the headlights go out. Flicks buy up to five extra seconds after takeoff.</p><div class="actions"><button class="cta" id="resume">'+(state==='ready'?'DRIVE':'RESUME')+'</button><button id="retry" class="alt">Restart run</button></div>')
+ openModal(`<section class="pausePanel">
+  <div class="pauseTop">
+   <h2>${state==='ready'?'How to play':'Paused'}</h2>
+   <div class="speeds" role="group" aria-label="Driving speed">${speedButtons}</div>
+  </div>
+  <dl>
+   <dt>Drive</dt><dd>Drag to steer. Pull down to brake.</dd>
+   <dt>Shoot</dt><dd>Tap targets or catch falling letters.</dd>
+   <dt>Spell</dt><dd>Tap to switch rows. Drag to swap tiles.</dd>
+   <dt>Bank</dt><dd>Score the highlighted word in either row.</dd>
+   <dt>Fuel</dt><dd>Flick a tile out or clear a row.</dd>
+   <dt>Jump</dt><dd>Grab letters and bank before lights out.</dd>
+  </dl>
+  <div class="actions">
+   <button class="cta" id="resume">${state==='ready'?'DRIVE':'RESUME'}</button>
+   <button id="retry" class="alt">Restart run</button>
+  </div>
+ </section>`)
  const controls=document.querySelectorAll('.speeds button')
  controls.forEach((button,i)=>button.onclick=()=>{
   pace=paces[i][1]

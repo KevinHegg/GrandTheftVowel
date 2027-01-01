@@ -3,6 +3,16 @@ const page=fs.readFileSync('index.html','utf8')
 const version=page.match(/id="version">v([0-9.]+)</)[1]
 assert.ok(page.includes('game.js?v='+version+'"'))
 const location={href:'https://example.org/GrandTheftVowel/?v=6',replace(url){this.href=url}}
+// Exercise pace restoration with the same startup code the browser runs.
+const startup=fs.readFileSync('game.js','utf8').split('// Slow road time')[0]
+function initialSpeed(saved){
+ const localStorage={getItem:key=>key==='gtv-road-pace'?saved:null}
+ return eval(startup+'\npace')
+}
+assert.equal(initialSpeed(null),.32)
+assert.equal(initialSpeed('invalid'),.32)
+assert.equal(initialSpeed('0.5'),.5)
+assert.equal(initialSpeed('1'),1)
 let ui={}, navigator={}
 assert.match(fs.readFileSync('index.html','utf8'),/<canvas id="shade"/)
 function mock(){return {style:{},dataset:{},children:[],parentElement:{classList:{toggle(){}}},setAttribute(){},append(t){this.children.push(t)},replaceChildren(){this.children=[]},classList:{toggle(){},remove(){},names:new Set(),add(name){this.names.add(name)}},getContext(){return {}},showModal(){this.open=true},close(){this.open=false},setPointerCapture(){},getBoundingClientRect(){return{x:0,y:0,left:0,top:0,width:844,height:390}},offsetHeight:42,offsetWidth:47}}
@@ -13,7 +23,15 @@ $('rack').getBoundingClientRect=()=>({left:80,top:60,bottom:102,right:330,width:
 fly=()=>{};on=false;W=844;H=390;F=245;X=346;horizon=150;scale=1
 function run(t){for(let i=0;i<Math.round(120*t);i++)physics(1/120)}
 function input(x,y,id=1){return {clientX:x,clientY:y,pointerId:id,preventDefault(){}}}
-reset();portrait=true;$('refresh').onclick()
+reset();assert.equal(pace,.32)
+pause()
+assert.ok($('modal').innerHTML.includes('<button aria-pressed="true">Scenic</button>'))
+$('resume').onclick();assert.equal(state,'run')
+pause();assert.ok($('modal').innerHTML.includes('RESUME'))
+$('retry').onclick();assert.equal(state,'ready');assert.equal(pace,.32)
+reset(easternDay());assert.equal(pace,.5)
+reset('');assert.equal(pace,.32)
+portrait=true;$('refresh').onclick()
 assert.ok(location.href.startsWith('https://example.org/GrandTheftVowel/?refresh='))
 location.href='unchanged';start();$('refresh').onclick()
 assert.equal(location.href,'unchanged');portrait=false
@@ -49,7 +67,7 @@ run(2);let prev=remaining;portrait=true;run(7);assert.equal(prev,remaining);port
 for(let [type,x] of [['car',2.2],['sign',6],['runner',6.62]]){
  reset();start();targets=[target(x,23,type,'U',1.4)];spawn=nextBike=nextCross=nextShop=500
  canvas.onpointerdown(input(200,150));canvas.onpointermove(input(type==='car'?255:350,150))
- for(let i=0;i<74&&!drops.length;i++)run(.1)
+ for(let i=0;i<Math.ceil(37/pace)&&!drops.length;i++)run(.1)
  run(.4);assert.equal(rack.filter(Boolean).length,0);tapDrop(drops[0]);assert.equal(rack[0].ch,'U');assert.equal(worth(rack[0]),6);assert.equal(ammo,6)
  canvas.onpointermove(input(350,250));run(1);assert.ok(car.speed<4)
  canvas.onpointerup(input(350,250));run(1.5);assert.ok(Math.abs(car.x)<.05&&car.speed>15.7);assert.equal(shots.length,0)
