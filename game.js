@@ -133,30 +133,33 @@ function worth(t){return POINTS[t.ch]*(t.double?2:1)}
 const lengthBonus=[0,0,0,0,0,0,2,3,5,8]
 // Each occupied run is a single candidate. Gaps belong to the player.
 function nextWord(){
+ return firstWord(chosen)||firstWord(rack)
+}
+function firstWord(row){
  let i=0
- while(i<WORD){
-  if(!chosen[i]){i++;continue}
+ while(i<row.length){
+  if(!row[i]){i++;continue}
   const first=i
   let pattern='',pts=0
-  while(i<WORD&&chosen[i]){
-   const tile=chosen[i++]
+  while(i<row.length&&row[i]){
+   const tile=row[i++]
    pattern+=tile.ch;pts+=worth(tile)
   }
   const word=resolve(pattern)
-  if(word)return {first,end:i,word,pts:pts+lengthBonus[pattern.length]}
+  if(word)return {row,first,end:i,word,pts:pts+lengthBonus[pattern.length]}
  }
  return null
 }
-function fillRow(el,tiles,length,active){
+function fillRow(el,tiles,active){
  el.replaceChildren()
- for(let i=0;i<length;i++){
+ for(let i=0;i<tiles.length;i++){
   let t=tiles[i],b=document.createElement(t?'button':'div')
   b.className='tile'+(!t?' blank':(t.ch==='*'?' wild':'')+(t.double?' stolen':''))
   if(t){
-   const ready=active&&i>=active.first&&i<active.end
+   const ready=active?.row===tiles&&i>=active.first&&i<active.end
    if(ready)b.classList.add('bankable')
    b.innerHTML=t.ch.replace('*','★')+'<small>'+worth(t)+'</small>'
-   b.setAttribute('aria-label',(t.ch==='*'?'Wildcard':t.ch)+' worth '+worth(t)+(tiles===rack?', move to word':', slot '+(i+1)+(ready?', bank '+active.word:'')+', return to bin'))
+   b.setAttribute('aria-label',(t.ch==='*'?'Wildcard':t.ch)+' worth '+worth(t)+', slot '+(i+1)+(ready?', bank '+active.word:'')+(tiles===rack?', move to word':', return to bin'))
    b.onpointerdown=e=>dragTile(e,t,b,tiles,el)
    b.onclick=e=>{if(!e.detail)pick(t)}
   }
@@ -173,17 +176,17 @@ function showRack(){
  $('console').classList.remove('burn')
  clearLabel('word',chosen);clearLabel('bin',rack)
  const active=nextWord()
- fillRow($('builder'),chosen,WORD,active);fillRow($('rack'),rack,BIN)
+ fillRow($('builder'),chosen,active);fillRow($('rack'),rack,active)
  const count=BIN-freeSlots()
  $('capacity').textContent='BIN '+count+'/'+BIN
  $('capacity').classList.toggle('full',count===BIN)
- $('tip').textContent=count===BIN?'BIN FULL\nMOVE OR FLICK':count?'TAP TO MOVE\n'+(launched()?(extra>=5?'FLICK TO DROP':'FLICK FOR TIME'):'FLICK FOR FUEL'):launched()?'TAP A LETTER':'SHOOT OR RAM\nA LETTER'
+ $('tip').textContent=active?.row===rack?'BANK FROM BIN':count===BIN?'BIN FULL\nMOVE OR FLICK':count?'TAP TO MOVE\n'+(launched()?(extra>=5?'FLICK TO DROP':'FLICK FOR TIME'):'FLICK FOR FUEL'):launched()?'TAP A LETTER':'SHOOT OR RAM\nA LETTER'
  const match=active?.word||'',bank=$('bank')
  bank.disabled=!match
  bank.classList.toggle('long',match.length>7)
  bank.classList.toggle('ready',!!match)
  bank.innerHTML=match?'<span>BANK <b>+'+active.pts+'</b></span><small>'+match+'</small>':'BANK'
- bank.setAttribute('aria-label',match?'Bank '+match+' for '+active.pts+' points':'Bank unavailable')
+ bank.setAttribute('aria-label',match?'Bank '+match+' for '+active.pts+' points from '+(active.row===rack?'bin':'word row'):'Bank unavailable')
 }
 // Keep the visual transition separate from the logical move. A second tap can
 // follow immediately and cancels any remaining animation cleanly.
@@ -355,10 +358,10 @@ $('bank').onclick=()=>{
  if(state==='end'||portrait||drag)return
  const active=nextWord()
  if(!active)return
- const {first,end,word,pts}=active
+ const {row,first,end,word,pts}=active
  exitWord();start()
  score+=pts;log.push({word,pts});toast(word+'  +'+pts+' PTS'+(!bombReady?' · BOMB READY':''))
- chosen.fill(null,first,end)
+ row.fill(null,first,end)
  bombReady=true;sound(410,1320,.32,.08);showRack();hud()
 }
 $('bomb').onclick=()=>{
@@ -379,7 +382,7 @@ function closeModal(){$('modal').close()}
 function pause(){
  if($('modal').open||$('crews').open||state==='end')return
  const speedButtons=dailyDay?'<strong>Daily Heist · Cruise</strong>':paces.map(([name,rate])=>'<button aria-pressed="'+(rate===pace)+'">'+name+'</button>').join('')
- openModal('<h2>'+ (state==='ready'?'How to play':'Paused')+'</h2><h3>DRIVING SPEED</h3><div class="speeds">'+speedButtons+'</div><p><strong>Drive.</strong> Drag to steer. Pull down to brake. Release to recenter. Watch the crosswalks for chickens and pedestrians. Ram a vowel or catch a motorcycle to double its letter. Shoot for normal points. Collisions toss letters into the middle. Tap a falling tile to keep it or let it go. Carts drop both tiles.</p><p><strong>Shoot.</strong> Tap a target or steal individual letters from storefronts, carts and the JUMP sign. The cannon can also aim for you. A bomb grabs up to 3 letters. Bank a word to reload it.</p><p><strong>Spell.</strong> Pickups fill the leftmost empty BIN slot. Tap a tile to fill the first gap in the other row. Drag to place or swap tiles. Leave gaps between words. Bank takes the leftmost valid group of 3–9 letters. ★ matches automatically for zero points.</p><p><strong>Fuel.</strong> Drag a tile out of the trays. Release when it glows green for one second per point. Clear trades the whole row for fuel. Undo returns the letters and takes back the fuel.</p><p><strong>Jump.</strong> Reach the bridge edge at 400 m. Grab letters in midair and pop fish bubbles underwater. Bank before the headlights go out. Flicks buy up to five extra seconds after takeoff.</p><div class="actions"><button class="cta" id="resume">'+(state==='ready'?'DRIVE':'RESUME')+'</button><button id="retry" class="alt">Restart run</button></div>')
+ openModal('<h2>'+ (state==='ready'?'How to play':'Paused')+'</h2><h3>DRIVING SPEED</h3><div class="speeds">'+speedButtons+'</div><p><strong>Drive.</strong> Drag to steer. Pull down to brake. Release to recenter. Watch the crosswalks for chickens and pedestrians. Ram a vowel or catch a motorcycle to double its letter. Shoot for normal points. Collisions toss letters into the middle. Tap a falling tile to keep it or let it go. Carts drop both tiles.</p><p><strong>Shoot.</strong> Tap a target or steal individual letters from storefronts, carts and the JUMP sign. The cannon can also aim for you. A bomb grabs up to 3 letters. Bank a word to reload it.</p><p><strong>Spell.</strong> Pickups fill the leftmost empty BIN slot. Tap a tile to fill the first gap in the other row. Drag to place or swap tiles. Leave gaps between words. Bank scores one highlighted word of 3–9 letters. It checks WORD first, then BIN, from left to right. ★ matches automatically for zero points.</p><p><strong>Fuel.</strong> Drag a tile out of the trays. Release when it glows green for one second per point. Clear trades the whole row for fuel. Undo returns the letters and takes back the fuel.</p><p><strong>Jump.</strong> Reach the bridge edge at 400 m. Grab letters in midair and pop fish bubbles underwater. Bank before the headlights go out. Flicks buy up to five extra seconds after takeoff.</p><div class="actions"><button class="cta" id="resume">'+(state==='ready'?'DRIVE':'RESUME')+'</button><button id="retry" class="alt">Restart run</button></div>')
  const controls=document.querySelectorAll('.speeds button')
  controls.forEach((button,i)=>button.onclick=()=>{
   pace=paces[i][1]
@@ -853,7 +856,7 @@ const cards=[
  ['Slow motion','Moving tiles slows the road and fuel use to a quarter of your chosen pace. Keep arranging to extend it. Drive or bank to return to speed.'],
  ['Wildcards','★ stands for one letter in its current spot and scores zero. Bank turns green and shows a matching word and its points.'],
  ['Fill your tank','Flick a tile out or clear a row to earn one second per point, up to 60. Undo briefly restores a cleared row and takes back the fuel.'],
- ['Bank your points','Leave a gap between words. Bank takes the highlighted word first, from left to right. Tap again for the next one. Longer words earn bonuses.'],
+ ['Bank your points','Bank checks WORD first, then BIN, from left to right. Leave gaps between words. Tap once per highlighted word. Try shooting JAZZ in order!'],
  ['Drop a bomb','The pink bomb grabs up to three nearby letters. It only fills empty bin spaces. Bank a word to reload.'],
  ['Jump the bridge','Reach 400 m before the tank runs dry. Tap the flying letters. Your score, tiles and slow motion carry over.'],
  ['Fish for letters','Pop bubbles in the headlights. Flick tiles for up to five extra seconds. Bank your words before the battery dies!'],

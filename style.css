@@ -62,8 +62,8 @@ footer{bottom:var(--safe);align-items:flex-end}
 .tile.dragging{z-index:8;position:relative;will-change:transform;filter:brightness(1.08);box-shadow:0 3px #c3834b,0 7px 12px #0c082abd}
 #console.burn .dragging{background:#98ffe1;box-shadow:0 3px #22bd8b,0 0 16px #41f9a699}
 /* Match the bank button to the exact group it will remove. */
-#builder .tile.bankable:not(.dragging):not(.drop){outline:2px solid #6affc8;outline-offset:0;box-shadow:0 4px #1aab84,0 6px #100d21,0 0 10px #42efad70,inset 0 2px white}
-#builder .tile.bankable:not(.wild):not(.stolen){background:linear-gradient(#eafff3,#98f4d8)}
+.row .tile.bankable:not(.dragging):not(.drop){outline:2px solid #6affc8;outline-offset:0;box-shadow:0 4px #1aab84,0 6px #100d21,0 0 10px #42efad70,inset 0 2px white}
+.row .tile.bankable:not(.wild):not(.stolen){background:linear-gradient(#eafff3,#98f4d8)}
 .row .drop{outline:2px dashed #6ff5cf;outline-offset:1px}
 .flying{width:42px;height:44px;animation:none}
 dialog{max-width:min(92%,600px);padding:18px 22px;overflow-y:auto}dialog p{font-size:clamp(14px,2.8vh,17px);margin:8px 0}dialog .cta{padding:9px;margin:12px 0 6px}dialog h2{font-size:22px;margin:0 0 8px}

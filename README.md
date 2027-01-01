@@ -25,11 +25,11 @@ The score service stores crew names, player keys, nicknames and best daily score
 
 The six BIN slots and nine WORD slots stay put. New letters fill the leftmost empty BIN slot. Tap a tile to fill the first gap in the other row, or drag it to a specific slot. Drop onto an occupied slot to swap just those two tiles.
 
-Leave a gap between words. Bank highlights the first valid group of 3–9 touching letters from the left, skipping incomplete or invalid groups. Each tap scores and removes only that group. For example, with `CAT · DOG`, tap Bank twice to score both. Touching letters are checked as one whole word. A word of 6, 7, 8 or 9 letters earns a bonus of 2, 3, 5 or 8 points respectively.
+Bank checks WORD first, then BIN. In each row it highlights the leftmost valid group of 3–9 touching letters. Leave a gap between words. Each tap scores and removes only that group. For example, with `CAT · DOG`, tap Bank twice to score both. Touching letters are checked as one whole word. A word of 6, 7, 8 or 9 letters earns a bonus of 2, 3, 5 or 8 points respectively.
 
 Each move slows the road and fuel use to a quarter of normal for four seconds. A star matches any one letter and scores zero. Bank turns green when the word is valid. A little movement counts as a tap. Drag across rows to place a tile, or out past the trays to convert it to fuel. Release when the tile turns green. Bring it back to its original spot to cancel.
 
-Clear converts just that row to fuel at one second per point, up to the tank limit. Undo returns the tiles and reverses the fuel credit for up to 2.4 seconds, until the row refills or the car takes off. For a quick play, clear the bin, shoot J, A, Z, Z, then tap those four tiles into the empty word row and bank them.
+Clear converts just that row to fuel at one second per point, up to the tank limit. Undo returns the tiles and reverses the fuel credit for up to 2.4 seconds, until the row refills or the car takes off. With no word ready in WORD, shoot J, A, Z, Z into an empty BIN. Tap Bank once to score 32 points directly from BIN.
 
 The random letter bag contains 12 vowels in 46 letters. Both trays start empty. The three nearest letters form a scrambled short word. City storefronts, marquees, the other road targets and the letters in the sky vary across games. JAZZ CLUB stays early in the route.
 
