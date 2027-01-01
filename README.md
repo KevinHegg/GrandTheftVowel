@@ -15,11 +15,15 @@ Steer down a neon boulevard and steal letters to spell words before the fuel run
 
 ## At the trays
 
-Tap or drag tiles between the six-slot bin and the nine-slot word row. Drag sideways to reorder. Each move slows the road and fuel use to a quarter of normal for four seconds. A star matches any one letter and scores zero. Bank turns green when the word is valid. Flick a tile past the word row to convert its value into fuel.
+Tap or drag tiles between the six-slot bin and the nine-slot word row. Drag sideways to reorder. Each move slows the road and fuel use to a quarter of normal for four seconds. A star matches any one letter and scores zero. Bank turns green when the word is valid. A little movement counts as a tap. Drag across rows to place a tile, or out past the trays to convert it to fuel. Release when the tile turns green. Bring it back to its original spot to cancel.
 
 Clear empties only the row you tap and earns no fuel. Undo lasts 2.4 seconds or until you put something in that row. For a quick play, clear the bin, shoot J, A, Z, Z, then tap those four tiles into the empty word row and bank them.
 
 The random letter bag contains 12 vowels in 46 letters. Both trays start empty. The three nearest letters form a scrambled short word. City storefronts, marquees, the other road targets and the letters in the sky vary across games. JAZZ CLUB stays early in the route.
+
+## Sound
+
+Audio begins with play. Traffic continues through slow motion. The engine follows the car’s speed and dips toward idle during sign taps. On the bridge, traffic fades into wind. At splashdown, a muffled underwater wash fades out with the battery. The speaker button mutes all game audio and remembers your choice on this device.
 
 ## The bridge
 
@@ -37,4 +41,4 @@ Run the checks with `node tests/game.cjs` and `node tests/screen.cjs`. They exer
 
 ## Assets
 
-The game uses the Griphlex 044 letter values and the Cruxword play dictionary for words of three to nine letters. Font notices are in Barlow-OFL.txt, open-sans.txt and Apache-2.0.txt.
+The city ambience was generated for this game, then crossfaded and compressed into a loop. The engine, wind and game effects use Web Audio. The game uses the Griphlex 044 letter values and the Cruxword play dictionary for words of three to nine letters. Font notices are in Barlow-OFL.txt, open-sans.txt and Apache-2.0.txt.

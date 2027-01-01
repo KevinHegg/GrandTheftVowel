@@ -1,7 +1,7 @@
 'use strict';
 const teal=['#19c6ca','#92fff0','#087891'],paints=[['#fa3860','#ff9978','#af1c51'],['#ffb027','#fff580','#d35a23'],['#a165fc','#f091ff','#65329d']]
 const car={},held=new Map(),keyset=new Set(),pool='AAABCCDDEEEFGHHIIJKLLMNNNOOPQRRRSSTTTUUVWXYZ**'
-let nextCross,nextShop,booms=[],state,remaining,distance,clock=0,carTime,score,best=0,log,rack,chosen,deck,targets,shots,fx,streak,aim,aiming,turret,kick,serial,spawn,ammo,cool,reload,shake,flash,audio,on=true,messageUntil=0
+let nextCross,nextShop,booms=[],state,remaining,distance,clock=0,carTime,score,best=0,log,rack,chosen,deck,targets,shots,fx,streak,aim,aiming,turret,kick,serial,spawn,ammo,cool,reload,shake,flash,messageUntil=0
 try{best=Number(localStorage.getItem('gtv-best-v1'))||0}catch{}
 const paces=[['Scenic',.32],['Cruise',.5],['Fast',1]]
 let pace=.5
@@ -36,14 +36,6 @@ function advancePace(dt){
  if(abs(motion-target)<.0001)motion=target
 }
 
-function sound(f,end,dur,volume=.04,wave='triangle'){
- if(!on||!audio)return
- let o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime
- o.type=wave;o.frequency.value=f;o.frequency.exponentialRampToValueAtTime(end,t+dur)
- g.gain.value=volume;g.gain.exponentialRampToValueAtTime(.0001,t+dur)
- o.connect(g);g.connect(audio.destination);o.start();o.stop(t+dur)
-}
-function unlock(){if(!on)return;try{if(!audio)audio=new AudioContext();if(audio.state==='suspended')audio.resume()}catch{}}
 function toast(t,ms=1400){$('message').textContent=t;messageUntil=performance.now()+ms}
 function target(x,z,type,char,y,id=++serial){
  return {id,x,z,type,char,y,hit:false,v:type=='car'?6.5+rnd(id)*2.7:type=='runner'?2.6:0,paint:paints[id%3],bob:0,vx:0}
@@ -84,7 +76,7 @@ function reset(){
  booms=[];shots=[];fx=[];streak=[];aim=aiming=null;turret=kick=cool=shake=flash=0;ammo=6;reload=0
  clearInput();toast('',0);showRack();hud();$('hint').textContent='DRAG TO STEER\nTAP TO FIRE'
 }
-function start(){unlock();if(state==='ready'){state='run';$('hint').textContent=''}}
+function start(){if(state==='ready'){state='run';$('hint').textContent=''}unlock()}
 const CAP=60, BIN=6, WORD=9
 let drag=null,drive=null,bombReady=true,portrait=false,storedDialog=false,cardIndex=0
 const narrow=window.matchMedia('(orientation: portrait)')
@@ -183,7 +175,7 @@ function showMove(before){
    document.body.append(copy)
    b.style.opacity='0'
    const anim=copy.animate([{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'translate(0,0)'}],
-                            {duration:165,easing:'cubic-bezier(.18,.75,.35,1)'})
+                            {duration:122,easing:'cubic-bezier(.18,.75,.35,1)'})
    anim.onfinish=anim.oncancel=anim.finishSlide=()=>{
     b.style.opacity='';copy.remove();slides.delete(anim)
    }
@@ -191,13 +183,27 @@ function showMove(before){
   })
  }
 }
-function fuelTile(t,tiles){
- const added=min(worth(t),launched()?5-extra:CAP-remaining)
+function fuelRoom(t){
+ return max(0,min(worth(t),launched()?5-extra:CAP-remaining))
+}
+function fuelTile(t,tiles,b){
+ const added=fuelRoom(t),before=takePositions()
+ if(b?.animate&&added>0&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+  const token=b.cloneNode(true),origin=b.getBoundingClientRect(),tank=$('gas').parentElement.getBoundingClientRect()
+  token.classList.remove('dragging')
+  token.setAttribute('aria-hidden','true');token.tabIndex=-1
+  Object.assign(token.style,{position:'fixed',pointerEvents:'none',left:origin.left+'px',top:origin.top+'px',transform:'none',zIndex:13})
+  $('scene').append(token)
+  const dx=tank.left+tank.width/2-origin.left-origin.width/2
+  const dy=tank.top+tank.height/2-origin.top-origin.height/2
+  const move=token.animate([{transform:'scale(1)'},{transform:'translate('+dx+'px,'+dy+'px) scale(.24)',opacity:.4}],{duration:190,easing:'ease-out'})
+  move.onfinish=move.oncancel=()=>token.remove()
+ }
  if(launched())extra+=added
  remaining+=added;tiles.splice(tiles.indexOf(t),1)
  toast(added>0?'+'+Number(added.toFixed(1))+(launched()?' SEC':' FUEL'):worth(t)?(launched()?'TIME BONUS USED':'TANK FULL'):'BLANK DISCARDED',950)
  if(!chosen.length)exitWord()
- sound(190,720,.24);hud();showRack()
+ sound(190,720,.19);hud();showMove(before)
 }
 function rowFor(tiles){return tiles===rack?$('rack'):$('builder')}
 function dragTile(e,t,b,tiles,el){
@@ -207,43 +213,69 @@ function dragTile(e,t,b,tiles,el){
  drag={x:e.clientX,y:e.clientY,id:e.pointerId,b,t,tiles}
  b.setPointerCapture(e.pointerId)
  if(state==='run')focusWord()
- const other=tiles===rack?chosen:rack,dst=rowFor(other)
+ const bin=tiles===rack,other=bin?chosen:rack,dst=rowFor(other)
  const from=el.getBoundingClientRect(),to=dst.getBoundingClientRect()
- const upper=tiles===rack?to:from,lower=tiles===rack?from:to
- const mid=(upper.bottom+lower.top)/2
+ const upper=bin?to:from,lower=bin?from:to
+ const mid=(upper.bottom+lower.top)/2,center=(from.top+from.bottom)/2
+ const slop=clamp((from.bottom-from.top)*.45,17,20),pitch=from.width/el.children.length
+ const origin=tiles.indexOf(t)
+ let highlighted,preview=''
  function action(ev){
   const dx=ev.clientX-drag.x,dy=ev.clientY-drag.y,x=ev.clientX,y=ev.clientY
-  if(Math.hypot(dx,dy)<12)return {kind:'tap'}
-  if((y<upper.top-5||y>lower.bottom+7)&&abs(dy)>25&&abs(dy)>abs(dx)*.55)return {kind:'fuel'}
-  const cross=(tiles===rack?y<mid:y>mid)&&abs(dy)>12
-  const row=cross?dst:el,rect=cross?to:from,list=cross?other:tiles
-  if(cross&&(x<rect.left-22||x>rect.right+22))return {kind:'cancel'}
-  if(cross&&list.length===row.children.length)return {kind:'full'}
-  const index=clamp(Math.floor((x-rect.left)*row.children.length/rect.width),0,cross?list.length:list.length-1)
-  return {kind:cross?'transfer':'sort',index,row}
+  // A touch near a tile's edge must not turn a slight slip into a reorder.
+  if(Math.hypot(dx,dy)<=slop)return {kind:drag.moved?'cancel':'tap'}
+  const outward=bin?dy:-dy
+  const cross=outward < -slop&&(bin?min(y,center+dy)<mid:max(y,center+dy)>mid)
+  // Use the displaced tile centre as well as the fingertip, so a low grip
+  // doesn't require dragging into the system gesture area below the bin.
+  const offTop=min(y,center+dy)<upper.top-2
+  const offBottom=max(y,center+dy)>lower.bottom+2
+  // A release inside the other tray always wins over the offset tile centre.
+  const overRow=cross&&y>=to.top&&y<=to.bottom
+  const vertical=!overRow&&abs(dy)>slop+3&&(dy<0?offTop:offBottom)
+  const side=abs(dx)>.7*pitch&&(x<upper.left-10||x>upper.right+10)
+  if(vertical||side)return {kind:'fuel'}
+  if(cross){
+   if(x<upper.left-10||x>upper.right+10)return {kind:'cancel'}
+   if(other.length===dst.children.length)return {kind:'full'}
+   return {kind:'transfer',row:dst,index:clamp(Math.floor((x-to.left)*dst.children.length/to.width),0,other.length)}
+  }
+  const index=clamp(origin+round(dx/pitch),0,tiles.length-1)
+  if(index===origin||outward>abs(dx))return {kind:'cancel'}
+  return {kind:'sort',row:el,index}
  }
  b.onpointermove=ev=>{
   if(drag?.id!==ev.pointerId)return
-  const dx=ev.clientX-drag.x,dy=ev.clientY-drag.y
-  if(abs(dx)+abs(dy)<7&&!drag.moved)return
-  drag.moved=true
-  if(state==='run')focusWord()
-  b.classList.add('dragging');b.style.transform='translate('+dx+'px,'+dy+'px)'
   const {kind,row,index}=action(ev)
-  const hint={fuel:!worth(t)||launched()&&extra>=5?'RELEASE TO DROP':launched()?'RELEASE FOR TIME':'RELEASE FOR FUEL',transfer:tiles===rack?'ADD TO WORD':'RETURN TO BIN',sort:'REORDER',full:'ROW FULL',cancel:'CANCEL',tap:'TAP TO MOVE'}
+  if(kind==='tap')return
+  if(!drag.moved){
+   drag.moved=true
+   b.classList.add('dragging')
+  }
+  const dx=ev.clientX-drag.x,dy=ev.clientY-drag.y
+  b.style.transform='translate3d('+dx+'px,'+dy+'px,0)'
+  // The tile tracks every event. Repaint hints only on a change of destination.
+  const key=kind+index
+  if(key===preview)return
+  preview=key
+  const fuel=kind==='fuel',amount=Number(fuelRoom(t).toFixed(1))
+  const label=amount?'RELEASE FOR +'+amount+(launched()?' SEC':' FUEL'):'RELEASE TO DROP'
+  const hint={fuel:label,transfer:bin?'ADD TO WORD':'RETURN TO BIN',sort:'REORDER',full:'ROW FULL',cancel:'CANCEL'}
   $('tip').textContent=hint[kind]
-  b.style.outline=kind==='fuel'?'3px solid #62ffb4':kind==='full'?'3px solid #ff817d':'none'
-  for(const item of [...el.children,...dst.children])item.classList.remove('drop')
-  if(row&&row.children[index]!==b)row.children[index].classList.add('drop')
-  $('console').dataset.flick=hint.fuel
-  $('console').classList.toggle('burn',kind==='fuel')
+  b.style.outline=fuel?'3px solid #62ffb4':kind==='full'?'3px solid #ff817d':'none'
+  highlighted?.classList.remove('drop')
+  highlighted=row?.children[index]
+  highlighted?.classList.add('drop')
+  $('console').dataset.flick=label
+  $('console').classList.toggle('burn',fuel)
+  if(fuel)sound(530,720,.07,.028)
  }
  b.onpointercancel=b.onlostpointercapture=ev=>{if(drag?.id===ev.pointerId){drag=null;showRack()}}
  b.onpointerup=ev=>{
   if(drag?.id!==ev.pointerId)return
   const {kind,index}=action(ev)
   drag=null
-  if(kind==='fuel'){start();fuelTile(t,tiles)}
+  if(kind==='fuel'){start();fuelTile(t,tiles,b)}
   else if(kind==='sort'){
    const before=takePositions()
    tiles.splice(tiles.indexOf(t),1);tiles.splice(index,0,t)
@@ -286,13 +318,13 @@ $('bomb').onclick=()=>{
  shake=1.35;flash=.88;hud();toast('BOMB · '+victims.length+(victims.length===1?' LETTER':' LETTERS'),850)
 }
 function openModal(html){
- clearInput();$('modal').innerHTML=html;$('modal').showModal()
+ clearInput();$('modal').innerHTML=html;$('modal').showModal();updateAudio()
 }
 function closeModal(){$('modal').close()}
 function pause(){
  if($('modal').open||state==='end')return
  const speedButtons=paces.map(([name,rate])=>'<button aria-pressed="'+(rate===pace)+'">'+name+'</button>').join('')
- openModal('<h2>'+ (state==='ready'?'How to play':'Paused')+'</h2><h3>DRIVING SPEED</h3><div class="speeds">'+speedButtons+'</div><p><strong>Drive.</strong> Drag to steer. Pull down to brake. Release to recenter. Watch the crosswalks for chickens and pedestrians. Ram a vowel or catch a motorcycle to double its letter. Shoot for normal points. Drive into a grocery cart to take both letters.</p><p><strong>Shoot.</strong> Tap a target or steal individual letters from storefronts, carts and the JUMP sign. The cannon can also aim for you. A bomb grabs up to 3 letters. Bank a word to reload it.</p><p><strong>Spell.</strong> Tap or drag between rows. Arrange 3–9 tiles in WORD to slow time. ★ matches automatically for zero points.</p><p><strong>Fuel.</strong> Flick past WORD for one second per point. Clear empties just that row without adding fuel. Tap Undo to restore it before picking up new letters.</p><p><strong>Jump.</strong> Reach the bridge edge at 400 m. Grab letters in midair and pop fish bubbles underwater. Bank before the headlights go out. Flicks buy up to five extra seconds after takeoff.</p><div class="actions"><button class="cta" id="resume">'+(state==='ready'?'DRIVE':'RESUME')+'</button><button id="retry" class="alt">Restart run</button></div>')
+ openModal('<h2>'+ (state==='ready'?'How to play':'Paused')+'</h2><h3>DRIVING SPEED</h3><div class="speeds">'+speedButtons+'</div><p><strong>Drive.</strong> Drag to steer. Pull down to brake. Release to recenter. Watch the crosswalks for chickens and pedestrians. Ram a vowel or catch a motorcycle to double its letter. Shoot for normal points. Drive into a grocery cart to take both letters.</p><p><strong>Shoot.</strong> Tap a target or steal individual letters from storefronts, carts and the JUMP sign. The cannon can also aim for you. A bomb grabs up to 3 letters. Bank a word to reload it.</p><p><strong>Spell.</strong> Tap or drag between rows. Arrange 3–9 tiles in WORD to slow time. ★ matches automatically for zero points.</p><p><strong>Fuel.</strong> Drag a tile out of the trays. Release when it glows green for one second per point. Clear empties just that row without adding fuel. Tap Undo to restore it before picking up new letters.</p><p><strong>Jump.</strong> Reach the bridge edge at 400 m. Grab letters in midair and pop fish bubbles underwater. Bank before the headlights go out. Flicks buy up to five extra seconds after takeoff.</p><div class="actions"><button class="cta" id="resume">'+(state==='ready'?'DRIVE':'RESUME')+'</button><button id="retry" class="alt">Restart run</button></div>')
  const controls=document.querySelectorAll('.speeds button')
  controls.forEach((button,i)=>button.onclick=()=>{
   pace=paces[i][1]
@@ -302,9 +334,8 @@ function pause(){
  $('resume').onclick=()=>{closeModal();start()};$('retry').onclick=()=>{closeModal();reset()}
 }
 $('pause').onclick=pause
-$('sound').onclick=()=>{on=!on;$('waves').setAttribute('d',on?'M16 8q4 4 0 8M19 5q7 7 0 14':'M16 9l6 6m0-6-6 6');$('sound').setAttribute('aria-label',on?'Mute audio':'Enable audio');unlock();sound(500,640,.1)}
 $('modal').oncancel=e=>{e.preventDefault();if(state!=='end')closeModal()}
-document.onvisibilitychange=()=>{if(document.hidden&&state==='run'&&!portrait)pause()}
+document.onvisibilitychange=()=>{if(document.hidden&&state==='run'&&!portrait)pause();updateAudio()}
 function finish(){
  exitWord();state='end';remaining=0;hud();best=max(best,score);try{localStorage.setItem('gtv-best-v1',best)}catch{}
  if(stage==='dive')$('shade').hidden=false
@@ -496,7 +527,7 @@ canvas.onpointerdown=e=>{
 canvas.onpointermove=e=>{
  let hand=held.get(e.pointerId);if(!hand)return
  let dx=e.clientX-hand.x,dy=e.clientY-hand.y
- if(!hand.moved&&Math.hypot(dx,dy)<10)return
+ if(!hand.moved&&Math.hypot(dx,dy)<=(hand.lock?19:14))return
  if(!hand.moved)exitWord()
  hand.moved=true
  if(drive&&drive!==hand)return
@@ -506,7 +537,8 @@ canvas.onpointermove=e=>{
 }
 canvas.onpointerup=e=>{
  let hand=held.get(e.pointerId);if(!hand)return
- if(!hand.moved)shoot(coord(e),hand.lock)
+ unlock()
+ if(!hand.moved)shoot(coord({clientX:hand.x,clientY:hand.y}),hand.lock)
  held.delete(e.pointerId);if(drive===hand)drive=null
 }
 canvas.onpointercancel=canvas.onlostpointercapture=e=>{
@@ -524,7 +556,7 @@ trigger.onpointermove=e=>{
  let p=coord(e)
  if(Math.hypot(p.x-aiming.x,p.y-aiming.y)>4)aim={x:clamp(W/2+(p.x-aiming.x)*W/(p.x>aiming.x?65:180),0,W),y:clamp(horizon+H*.15+(p.y-aiming.y)*H/300,0,H*.87)}
 }
-trigger.onpointerup=e=>{if(aiming?.id!==e.pointerId)return;shoot(aim);aim=aiming=null;trigger.classList.remove('down')}
+trigger.onpointerup=e=>{if(aiming?.id!==e.pointerId)return;unlock();shoot(aim);aim=aiming=null;trigger.classList.remove('down')}
 trigger.onpointercancel=trigger.onlostpointercapture=e=>{if(aiming?.id===e.pointerId){aim=aiming=null;trigger.classList.remove('down')}}
 window.onkeydown=e=>{
  if(e.repeat||$('modal').open||$('challenge').open)return
@@ -708,7 +740,7 @@ const cards=[
  ['Build a word','Tap or drag a tile between BIN and WORD. Drag sideways to rearrange. Clear empties one row. Undo restores it briefly. Only flicks give fuel.'],
  ['Slow motion','Moving tiles slows the road and fuel use to a quarter of your chosen pace. Keep arranging to extend it. Drive or bank to return to speed.'],
  ['Wildcards','★ stands for one letter in its current spot and scores zero. Bank turns green and shows a matching word and its points.'],
- ['Fill your tank','Flick a tile past the top of WORD onto the road. Each point buys a second of fuel, up to 60. At zero, the run ends.'],
+ ['Fill your tank','Drag a tile above, below or off the sides of the trays. Release on green for a second of fuel per point, up to 60.'],
  ['Bank your points','Bank 3–9 letters. Six, seven, eight and nine letters earn bonuses of 2, 3, 5 and 8 points respectively.'],
  ['Drop a bomb','The pink bomb grabs up to three nearby letters. It only fills empty bin spaces. Bank a word to reload.'],
  ['Jump the bridge','Reach 400 m before the tank runs dry. Tap the flying letters. Your score, tiles and slow motion carry over.'],
@@ -765,6 +797,7 @@ function layout(){
   $('status').textContent=state==='run'?'GAME PAUSED':state==='end'?(stage==='dive'?'BATTERY EMPTY':'OUT OF FUEL'):'READY TO ROLL'
   $('resumeText').textContent=state==='run'?'Rotate back to resume your run.':state==='end'?'Rotate to see your score.':'Rotate your phone to start playing.'
  }else if(storedDialog){storedDialog=false;$('modal').showModal()}
+ updateAudio()
 }
 function frame(now){
  let dt=clamp((now-previous)/1000,0,.25);previous=now
@@ -777,6 +810,7 @@ function frame(now){
   if(now>messageUntil&&$('message').textContent)$('message').textContent=''
   render()
  }
+ updateAudio()
  requestAnimationFrame(frame)
 }
 card();reset();layout();showChallenge()

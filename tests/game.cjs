@@ -7,7 +7,7 @@ let ui={}, navigator={}
 assert.match(fs.readFileSync('index.html','utf8'),/<canvas id="shade"/)
 function mock(){return {style:{},dataset:{},children:[],parentElement:{classList:{toggle(){}}},setAttribute(){},append(t){this.children.push(t)},replaceChildren(){this.children=[]},classList:{toggle(){},remove(){},add(){}},getContext(){return {}},showModal(){this.open=true},close(){this.open=false},setPointerCapture(){},getBoundingClientRect(){return{x:0,y:0,left:0,top:0,width:844,height:390}},offsetHeight:42,offsetWidth:47}}
 let document={getElementById:id=>ui[id]??=mock(),querySelectorAll:()=>[],createElement:mock},window={matchMedia:()=>({matches:false})},innerWidth=844,innerHeight=390
-eval(['words','art','harbor','letters','results','game'].map(n=>fs.readFileSync(''+n+'.js','utf8').split('card();reset();layout()')[0]).join('\n')+`
+eval(['words','art','harbor','letters','results','sound','game'].map(n=>fs.readFileSync(''+n+'.js','utf8').split('card();reset();layout()')[0]).join('\n')+`
 $('builder').getBoundingClientRect=()=>({left:80,top:10,bottom:52,right:530,width:450})
 $('rack').getBoundingClientRect=()=>({left:80,top:60,bottom:102,right:330,width:250})
 fly=()=>{};on=false;W=844;H=390;F=245;X=346;horizon=150;scale=1
@@ -244,4 +244,58 @@ for(let x of [136,150,164]){
 }
 assert.equal(letters(),'HOT');assert.equal(marker,distance)
 console.log('Passed two grocery cart targets, full and partial catches, and rapid HOT taps.')
+function gestureRow(tiles,index,x,y,dx,dy,back=false){
+ const tile=rowFor(tiles).children[index]
+ tile.onpointerdown(input(x,y))
+ tile.onpointermove(input(x+dx,y+dy))
+ if(back)tile.onpointermove(input(x,y))
+ tile.onpointerup(input(x+(back?0:dx),y+(back?0:dy)))
+}
+withTiles();remaining=22
+gestureRow(rack,0,122,94,14,10)
+assert.equal(letters(),'A');assert.equal(word(),'')
+assert.equal(chosen[0].ch,'R')
+gestureRow(chosen,0,85,12,-11,-14)
+assert.equal(letters(),'AR');assert.equal(remaining,22)
+gestureRow(rack,0,115,81,45,0)
+assert.equal(letters(),'RA')
+gestureRow(rack,0,100,80,4,-47)
+assert.equal(letters(),'A');assert.equal(chosen[0].ch,'R')
+gestureRow(chosen,0,100,30,50,50)
+assert.equal(letters(),'AR')
+gestureRow(rack,0,100,80,4,28,true)
+assert.equal(letters(),'AR');assert.equal(remaining,22)
+gestureRow(rack,0,100,80,4,28)
+assert.equal(letters(),'R');assert.equal(remaining,23)
+gestureRow(rack,0,100,80,-45,1)
+assert.equal(letters(),'');assert.equal(remaining,24)
+withTiles();remaining=23
+gestureRow(rack,0,100,80,0,-75)
+assert.equal(remaining,24);assert.equal(letters(),'A')
+chosen=[...'BUTTERFLY'].map(ch=>({ch}));showRack()
+gestureRow(rack,0,100,80,0,-49)
+assert.equal(letters(),'A');assert.equal(word(),'BUTTERFLY')
+gestureRow(chosen,0,100,30,6,-30)
+assert.equal(remaining,29);assert.equal(chosen.length,8)
+const dragged=$('rack').children[0];dragged.onpointerdown(input(100,80));dragged.onpointermove(input(100,-30));dragged.onpointercancel(input(100,-30))
+assert.equal(remaining,29);assert.equal(letters(),'A')
+reset();let mark=targetPos(targets[0])
+canvas.onpointerdown(input(mark.x,mark.y))
+canvas.onpointermove(input(mark.x+14,mark.y+11))
+assert.equal(drive,null)
+canvas.onpointerup(input(mark.x+14,mark.y+11))
+run(.22);assert.equal(letters(),targets[0].char)
+console.log('Passed tap drift on both trays and road, cross-row placement, sort, fuel gestures, full row and cancellation.')
+withTiles();remaining=22
+gestureRow(rack,0,100,100,0,-88)
+assert.equal(chosen[0].ch,'R');assert.equal(remaining,22)
+gestureRow(chosen,0,100,13,30,85)
+assert.equal(letters(),'AR');assert.equal(remaining,22)
+const cruise=driveMix(16.2,.5,'road',1,false,56)
+const brake=driveMix(3,.5,'road',1,false,56)
+const hold=driveMix(16.2,.5,'road',.25,true,56)
+assert.ok(cruise.hz>brake.hz&&hold.motor>0&&hold.hz<cruise.hz&&hold.traffic>0)
+assert.equal(driveMix(16,.5,'dive',1,false,.5).motor,0)
+assert.equal(driveMix(16,.5,'air',1,false,.5).traffic,0)
+console.log('Passed throttle, braking, idle and sound transitions.')
 `)
