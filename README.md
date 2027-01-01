@@ -23,7 +23,11 @@ The score service stores crew names, player keys, nicknames and best daily score
 
 ## At the trays
 
-Tap or drag tiles between the six-slot bin and the nine-slot word row. Drag sideways to reorder. Each move slows the road and fuel use to a quarter of normal for four seconds. A star matches any one letter and scores zero. Bank turns green when the word is valid. A little movement counts as a tap. Drag across rows to place a tile, or out past the trays to convert it to fuel. Release when the tile turns green. Bring it back to its original spot to cancel.
+Tap a BIN tile to fill the leftmost empty WORD slot, or drag it to a specific slot. The nine WORD slots stay put. Drop onto an occupied WORD slot to swap tiles. Tap a WORD tile to send it back to the six-slot bin.
+
+Leave a gap between words. Bank highlights the first valid group of 3–9 touching letters from the left, skipping incomplete or invalid groups. Each tap scores and removes only that group. For example, with `CAT · DOG`, tap Bank twice to score both. Touching letters are checked as one whole word. A word of 6, 7, 8 or 9 letters earns a bonus of 2, 3, 5 or 8 points respectively.
+
+Each move slows the road and fuel use to a quarter of normal for four seconds. A star matches any one letter and scores zero. Bank turns green when the word is valid. A little movement counts as a tap. Drag across rows to place a tile, or out past the trays to convert it to fuel. Release when the tile turns green. Bring it back to its original spot to cancel.
 
 Clear converts just that row to fuel at one second per point, up to the tank limit. Undo returns the tiles and reverses the fuel credit for up to 2.4 seconds, until the row refills or the car takes off. For a quick play, clear the bin, shoot J, A, Z, Z, then tap those four tiles into the empty word row and bank them.
 

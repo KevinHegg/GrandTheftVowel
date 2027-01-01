@@ -86,7 +86,7 @@ function reset(day=dailyDay){
  $('shade').hidden=true;$('modal').classList.remove('results','lightsOut')
  exitWord();motion=1;state='ready';remaining=CAP;bombReady=true;distance=0;carTime=0;score=0;log=[];clock=0
  Object.assign(car,{x:0,vx:0,speed:0,lean:0,steer:0})
- rack=[];chosen=[];deck=[];serial=0;spawn=29
+ rack=[];chosen=Array(WORD).fill(null);deck=[];serial=0;spawn=29
  cityMix()
  const [a,b,d]=shuffled(opening)
  targets=[target(-2.45,3.6,'car',a,2.55,0),target(6.3,8,'sign',b,4.45),crossing(0,11.1,d),target(-6.3,16,'sign',randomItem([...'NRSTLEACD*'].filter(ch=>!opening.includes(ch))),6.55)]
@@ -129,18 +129,34 @@ function resolve(pattern){
  }
  return previousMatch
 }
-function word(){return resolve(chosen.map(t=>t.ch).join(''))}
 function worth(t){return POINTS[t.ch]*(t.double?2:1)}
-function value(){return chosen.reduce((n,t)=>n+worth(t),0)+([0,0,0,0,0,0,2,3,5,8][chosen.length]||0)}
-function check(){return !!word()}
-function fillRow(el,tiles,length){
+const lengthBonus=[0,0,0,0,0,0,2,3,5,8]
+// Each occupied run is a single candidate. Gaps belong to the player.
+function nextWord(){
+ let i=0
+ while(i<WORD){
+  if(!chosen[i]){i++;continue}
+  const first=i
+  let pattern='',pts=0
+  while(i<WORD&&chosen[i]){
+   const tile=chosen[i++]
+   pattern+=tile.ch;pts+=worth(tile)
+  }
+  const word=resolve(pattern)
+  if(word)return {first,end:i,word,pts:pts+lengthBonus[pattern.length]}
+ }
+ return null
+}
+function fillRow(el,tiles,length,active){
  el.replaceChildren()
  for(let i=0;i<length;i++){
   let t=tiles[i],b=document.createElement(t?'button':'div')
   b.className='tile'+(!t?' blank':(t.ch==='*'?' wild':'')+(t.double?' stolen':''))
   if(t){
+   const ready=active&&i>=active.first&&i<active.end
+   if(ready)b.classList.add('bankable')
    b.innerHTML=t.ch.replace('*','★')+'<small>'+worth(t)+'</small>'
-   b.setAttribute('aria-label',(t.ch==='*'?'Wildcard':t.ch)+' worth '+worth(t)+(tiles===rack?', move to word':', return to bin'))
+   b.setAttribute('aria-label',(t.ch==='*'?'Wildcard':t.ch)+' worth '+worth(t)+(tiles===rack?', move to word':', slot '+(i+1)+(ready?', bank '+active.word:'')+', return to bin'))
    b.onpointerdown=e=>dragTile(e,t,b,tiles,el)
    b.onclick=e=>{if(!e.detail)pick(t)}
   }
@@ -155,16 +171,17 @@ function showRack(){
  finishSlides()
  $('console').classList.remove('burn')
  clearLabel('word',chosen);clearLabel('bin',rack)
- fillRow($('builder'),chosen,WORD);fillRow($('rack'),rack,BIN)
+ const active=nextWord()
+ fillRow($('builder'),chosen,WORD,active);fillRow($('rack'),rack,BIN)
  $('capacity').textContent='BIN '+rack.length+'/'+BIN
  $('capacity').classList.toggle('full',rack.length===BIN)
  $('tip').textContent=rack.length===BIN?'BIN FULL\nMOVE OR FLICK':rack.length?'TAP TO MOVE\n'+(launched()?(extra>=5?'FLICK TO DROP':'FLICK FOR TIME'):'FLICK FOR FUEL'):launched()?'TAP A LETTER':'SHOOT OR RAM\nA LETTER'
- const match=word(),bank=$('bank')
+ const match=active?.word||'',bank=$('bank')
  bank.disabled=!match
  bank.classList.toggle('long',match.length>7)
  bank.classList.toggle('ready',!!match)
- bank.innerHTML=match?'<span>BANK <b>+'+value()+'</b></span><small>'+match+'</small>':'BANK'
- bank.setAttribute('aria-label',match?'Bank '+match+' for '+value()+' points':'Bank unavailable')
+ bank.innerHTML=match?'<span>BANK <b>+'+active.pts+'</b></span><small>'+match+'</small>':'BANK'
+ bank.setAttribute('aria-label',match?'Bank '+match+' for '+active.pts+' points':'Bank unavailable')
 }
 // Keep the visual transition separate from the logical move. A second tap can
 // follow immediately and cancels any remaining animation cleanly.
@@ -172,6 +189,7 @@ function takePositions(){
  const positions=new Map()
  for(const [row,tiles] of [[$('rack'),rack],[$('builder'),chosen]]){
   tiles.forEach((t,i)=>{
+   if(!t)return
    const b=row.children[i]
    if(b?.animate)positions.set(t,b.getBoundingClientRect())
   })
@@ -183,6 +201,7 @@ function showMove(before){
  if(!before.size||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return
  for(const [row,tiles] of [[$('rack'),rack],[$('builder'),chosen]]){
   tiles.forEach((t,i)=>{
+   if(!t)return
    const old=before.get(t)
    if(!old)return
    const b=row.children[i],now=b.getBoundingClientRect()
@@ -220,9 +239,11 @@ function fuelTile(t,tiles,b){
   move.onfinish=move.oncancel=()=>token.remove()
  }
  if(launched())extra+=added
- remaining+=added;tiles.splice(tiles.indexOf(t),1)
+ remaining+=added
+ if(tiles===chosen)chosen[chosen.indexOf(t)]=null
+ else rack.splice(rack.indexOf(t),1)
  toast(added>0?'+'+Number(added.toFixed(1))+(launched()?' SEC':' FUEL'):worth(t)?(launched()?'TIME BONUS USED':'TANK FULL'):'BLANK DISCARDED',950)
- if(!chosen.length)exitWord()
+ if(!chosen.some(Boolean))exitWord()
  sound(190,720,.19);hud();showMove(before)
 }
 function rowFor(tiles){return tiles===rack?$('rack'):$('builder')}
@@ -257,8 +278,9 @@ function dragTile(e,t,b,tiles,el){
   if(vertical||side)return {kind:'fuel'}
   if(cross){
    if(x<upper.left-10||x>upper.right+10)return {kind:'cancel'}
-   if(other.length===dst.children.length)return {kind:'full'}
-   return {kind:'transfer',row:dst,index:clamp(Math.floor((x-to.left)*dst.children.length/to.width),0,other.length)}
+   if(!bin&&rack.length===BIN)return {kind:'full'}
+   const index=clamp(Math.floor((x-to.left)*dst.children.length/to.width),0,bin?WORD-1:rack.length)
+   return {kind:'transfer',row:dst,index}
   }
   const index=clamp(origin+round(dx/pitch),0,tiles.length-1)
   if(index===origin||outward>abs(dx))return {kind:'cancel'}
@@ -280,7 +302,8 @@ function dragTile(e,t,b,tiles,el){
   preview=key
   const fuel=kind==='fuel',amount=Number(fuelRoom(t).toFixed(1))
   const label=amount?'RELEASE FOR +'+amount+(launched()?' SEC':' FUEL'):'RELEASE TO DROP'
-  const hint={fuel:label,transfer:bin?'ADD TO WORD':'RETURN TO BIN',sort:'REORDER',full:'ROW FULL',cancel:'CANCEL'}
+  const swap=row===$('builder')&&chosen[index]
+  const hint={fuel:label,transfer:bin?(swap?'SWAP TILES':'ADD TO WORD'):'RETURN TO BIN',sort:swap?'SWAP TILES':'MOVE TILE',full:'ROW FULL',cancel:'CANCEL'}
   $('tip').textContent=hint[kind]
   b.style.outline=fuel?'3px solid #62ffb4':kind==='full'?'3px solid #ff817d':'none'
   highlighted?.classList.remove('drop')
@@ -298,34 +321,48 @@ function dragTile(e,t,b,tiles,el){
   if(kind==='fuel'){start();fuelTile(t,tiles,b)}
   else if(kind==='sort'){
    const before=takePositions()
-   tiles.splice(tiles.indexOf(t),1);tiles.splice(index,0,t)
-   if(tiles===chosen||chosen.length){start();focusWord()}
+   if(bin){rack.splice(origin,1);rack.splice(index,0,t)}
+   else{chosen[origin]=chosen[index];chosen[index]=t}
+   if(chosen.some(Boolean)){start();focusWord()}
    sound(240,320,.08);showMove(before)
   }else if(kind==='tap'||kind==='transfer')pick(t,index)
   else{
-   if(kind==='full')toast(other===rack?'BIN FULL · FLICK A TILE':'WORD FULL · BANK OR FLICK')
+   if(kind==='full')toast('BIN FULL · FLICK A TILE')
    showRack()
   }
  }
 }
 function pick(t,index){
- if(portrait||drag||state==='end'||(!rack.includes(t)&&!chosen.includes(t)))return
- if(chosen.includes(t)&&rack.length>=BIN){toast('BIN FULL · FLICK A TILE');showRack();return}
- if(rack.includes(t)&&chosen.length>=WORD){toast('WORD FULL · BANK OR FLICK');showRack();return}
+ if(!t||portrait||drag||state==='end')return
+ const binIndex=rack.indexOf(t),slot=chosen.indexOf(t)
+ if(binIndex<0&&slot<0)return
+ if(slot>=0&&rack.length>=BIN){toast('BIN FULL · FLICK A TILE');showRack();return}
+ // Taps use the first hole. An explicit drop on a letter trades places with it.
+ const dest=index??chosen.indexOf(null)
+ if(binIndex>=0&&dest<0){toast('WORD FULL · BANK OR FLICK');showRack();return}
  const before=takePositions()
  start()
- const from=chosen.includes(t)?chosen:rack,to=from===chosen?rack:chosen
- from.splice(from.indexOf(t),1);to.splice(index??to.length,0,t)
- if(chosen.length)focusWord()
+ if(binIndex>=0){
+  if(chosen[dest])rack[binIndex]=chosen[dest]
+  else rack.splice(binIndex,1)
+  chosen[dest]=t
+ }else{
+  chosen[slot]=null
+  rack.splice(index??rack.length,0,t)
+ }
+ if(chosen.some(Boolean))focusWord()
  else exitWord()
  sound(300,440,.11);showMove(before)
 }
 $('bank').onclick=()=>{
  if(state==='end'||portrait||drag)return
- if(!check())return
- exitWord()
- start();let pts=value();score+=pts;log.push({word:word(),pts});toast(word()+'  +'+pts+' PTS'+(!bombReady?' · BOMB READY':''))
- chosen=[];bombReady=true;sound(410,1320,.32,.08);showRack();hud()
+ const active=nextWord()
+ if(!active)return
+ const {first,end,word,pts}=active
+ exitWord();start()
+ score+=pts;log.push({word,pts});toast(word+'  +'+pts+' PTS'+(!bombReady?' · BOMB READY':''))
+ chosen.fill(null,first,end)
+ bombReady=true;sound(410,1320,.32,.08);showRack();hud()
 }
 $('bomb').onclick=()=>{
  if(portrait||drag||state==='end')return
@@ -344,7 +381,7 @@ function closeModal(){$('modal').close()}
 function pause(){
  if($('modal').open||$('crews').open||state==='end')return
  const speedButtons=dailyDay?'<strong>Daily Heist · Cruise</strong>':paces.map(([name,rate])=>'<button aria-pressed="'+(rate===pace)+'">'+name+'</button>').join('')
- openModal('<h2>'+ (state==='ready'?'How to play':'Paused')+'</h2><h3>DRIVING SPEED</h3><div class="speeds">'+speedButtons+'</div><p><strong>Drive.</strong> Drag to steer. Pull down to brake. Release to recenter. Watch the crosswalks for chickens and pedestrians. Ram a vowel or catch a motorcycle to double its letter. Shoot for normal points. Collisions toss letters into the middle. Tap a falling tile to keep it or let it go. Carts drop both tiles.</p><p><strong>Shoot.</strong> Tap a target or steal individual letters from storefronts, carts and the JUMP sign. The cannon can also aim for you. A bomb grabs up to 3 letters. Bank a word to reload it.</p><p><strong>Spell.</strong> Tap or drag between rows. Arrange 3–9 tiles in WORD to slow time. ★ matches automatically for zero points.</p><p><strong>Fuel.</strong> Drag a tile out of the trays. Release when it glows green for one second per point. Clear trades the whole row for fuel. Undo returns the letters and takes back the fuel.</p><p><strong>Jump.</strong> Reach the bridge edge at 400 m. Grab letters in midair and pop fish bubbles underwater. Bank before the headlights go out. Flicks buy up to five extra seconds after takeoff.</p><div class="actions"><button class="cta" id="resume">'+(state==='ready'?'DRIVE':'RESUME')+'</button><button id="retry" class="alt">Restart run</button></div>')
+ openModal('<h2>'+ (state==='ready'?'How to play':'Paused')+'</h2><h3>DRIVING SPEED</h3><div class="speeds">'+speedButtons+'</div><p><strong>Drive.</strong> Drag to steer. Pull down to brake. Release to recenter. Watch the crosswalks for chickens and pedestrians. Ram a vowel or catch a motorcycle to double its letter. Shoot for normal points. Collisions toss letters into the middle. Tap a falling tile to keep it or let it go. Carts drop both tiles.</p><p><strong>Shoot.</strong> Tap a target or steal individual letters from storefronts, carts and the JUMP sign. The cannon can also aim for you. A bomb grabs up to 3 letters. Bank a word to reload it.</p><p><strong>Spell.</strong> Tap to fill the first empty WORD slot or drag to place a tile. Drop onto another WORD tile to swap. Leave gaps between words. Bank takes the leftmost valid group of 3–9 letters. ★ matches automatically for zero points.</p><p><strong>Fuel.</strong> Drag a tile out of the trays. Release when it glows green for one second per point. Clear trades the whole row for fuel. Undo returns the letters and takes back the fuel.</p><p><strong>Jump.</strong> Reach the bridge edge at 400 m. Grab letters in midair and pop fish bubbles underwater. Bank before the headlights go out. Flicks buy up to five extra seconds after takeoff.</p><div class="actions"><button class="cta" id="resume">'+(state==='ready'?'DRIVE':'RESUME')+'</button><button id="retry" class="alt">Restart run</button></div>')
  const controls=document.querySelectorAll('.speeds button')
  controls.forEach((button,i)=>button.onclick=()=>{
   pace=paces[i][1]
@@ -630,7 +667,7 @@ window.onkeydown=e=>{
  if(['a','d','s','arrowdown','arrowleft','arrowright',' '].includes(k)){e.preventDefault();start();exitWord();keyset.add(k);if(k===' ')shoot(null)}
  if(k==='b')$('bomb').click()
  if(k==='enter'){e.preventDefault();$('bank').click()}
- if(k==='backspace'&&chosen.length)pick(chosen[chosen.length-1])
+ if(k==='backspace')pick(chosen.filter(Boolean).pop())
  if(+k>0&&rack[k-1])pick(rack[k-1])
 }
 window.onkeyup=e=>keyset.delete(e.key.toLowerCase())
@@ -645,7 +682,8 @@ function drawLetter(stream=0){
  if(!deck.length)deck=[...pool]
  // If the player is stuck, prefer a vowel already in the draw bag.
  const vowel=ch=>'AEIOU*'.includes(ch)
- const dry=rack.length+chosen.length>=3&&!rack.concat(chosen).some(t=>vowel(t.ch))&&
+ const heldTiles=rack.concat(chosen.filter(Boolean))
+ const dry=heldTiles.length>=3&&!heldTiles.some(t=>vowel(t.ch))&&
   !targets.some(t=>!t.hit&&vowel(t.char)&&(visible(t)||t.z<45))
  const choices=dry?deck.map((ch,i)=>vowel(ch)?i:-1).filter(i=>i>=0):[]
  const index=choices.length?choices[Math.floor(routeRandom()*choices.length)]:Math.floor(routeRandom()*deck.length)
@@ -807,11 +845,11 @@ const cards=[
  ['Catch a bike','Motorcycles carry rare letters. Tap for normal points or steer into the bike to double the value of its tile.'],
  ['Steal the signs','Tap individual letters on shops, food carts and the JUMP sign. Each hit slows time so you can take the next letter.'],
  ['Aim the cannon','Tap the gold button to hit the nearest target. Drag it to aim, then release. Ammo refills automatically.'],
- ['Build a word','Tap or drag a tile between BIN and WORD. Drag sideways to rearrange. Clear turns that row into fuel. Undo reverses the trade for a moment.'],
+ ['Build a word','Tap a BIN tile to fill the first open WORD slot. Drag to any slot or onto another WORD tile to swap. Tap a WORD tile to send it back.'],
  ['Slow motion','Moving tiles slows the road and fuel use to a quarter of your chosen pace. Keep arranging to extend it. Drive or bank to return to speed.'],
  ['Wildcards','★ stands for one letter in its current spot and scores zero. Bank turns green and shows a matching word and its points.'],
- ['Fill your tank','Drag a tile above, below or off the sides of the trays. Release on green for a second of fuel per point, up to 60.'],
- ['Bank your points','Bank 3–9 letters. Six, seven, eight and nine letters earn bonuses of 2, 3, 5 and 8 points respectively.'],
+ ['Fill your tank','Flick a tile out or clear a row to earn one second per point, up to 60. Undo briefly restores a cleared row and takes back the fuel.'],
+ ['Bank your points','Leave a gap between words. Bank takes the highlighted word first, from left to right. Tap again for the next one. Longer words earn bonuses.'],
  ['Drop a bomb','The pink bomb grabs up to three nearby letters. It only fills empty bin spaces. Bank a word to reload.'],
  ['Jump the bridge','Reach 400 m before the tank runs dry. Tap the flying letters. Your score, tiles and slow motion carry over.'],
  ['Fish for letters','Pop bubbles in the headlights. Flick tiles for up to five extra seconds. Bank your words before the battery dies!'],

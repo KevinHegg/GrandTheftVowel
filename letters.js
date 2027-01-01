@@ -77,9 +77,11 @@ const cleared={word:null,bin:null}
 function clearTray(which){
  if(drag||portrait||state==='end'||$('modal').open)return
  const row=which==='word'?chosen:rack,save=cleared[which]
- if(row.length){
-  const tiles=row.splice(0),air=launched()
-  const points=tiles.reduce((sum,t)=>sum+worth(t),0)
+ if(row.some(Boolean)){
+  const tiles=row.slice(),air=launched()
+  if(row===chosen)row.fill(null)
+  else row.length=0
+  const points=tiles.filter(Boolean).reduce((sum,t)=>sum+worth(t),0)
   const added=max(0,min(points,air?5-extra:CAP-remaining))
   remaining+=added
   if(air)extra+=added
@@ -90,7 +92,7 @@ function clearTray(which){
   if(save.air!==launched()||remaining<=save.added)return
   remaining-=save.added
   if(save.air)extra-=save.added
-  row.push(...save.tiles);cleared[which]=null
+  row.splice(0,row.length,...save.tiles);cleared[which]=null
   toast('CLEAR UNDONE',700)
   sound(240,580,.12)
  }else return
@@ -98,9 +100,10 @@ function clearTray(which){
 }
 function clearLabel(which,row){
  const b=$(which==='word'?'clearWord':'clearBin')
- if(row.length)cleared[which]=null
+ const occupied=row.some(Boolean)
+ if(occupied)cleared[which]=null
  const undo=cleared[which]!==null
- b.disabled=!undo&&!row.length
+ b.disabled=!undo&&!occupied
  b.classList.toggle('undo',undo)
  b.setAttribute('aria-label',(undo?'Undo clear ':'Clear ')+(which==='word'?'word row':'letter bin'))
  $(which+'Action').textContent=undo?'UNDO':'CLEAR'
