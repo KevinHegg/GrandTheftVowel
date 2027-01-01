@@ -79,8 +79,7 @@ function clearTray(which){
  const row=which==='word'?chosen:rack,save=cleared[which]
  if(row.some(Boolean)){
   const tiles=row.slice(),air=launched()
-  if(row===chosen)row.fill(null)
-  else row.length=0
+  row.fill(null)
   const points=tiles.filter(Boolean).reduce((sum,t)=>sum+worth(t),0)
   const added=max(0,min(points,air?5-extra:CAP-remaining))
   remaining+=added

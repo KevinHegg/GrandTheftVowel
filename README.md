@@ -23,7 +23,7 @@ The score service stores crew names, player keys, nicknames and best daily score
 
 ## At the trays
 
-Tap a BIN tile to fill the leftmost empty WORD slot, or drag it to a specific slot. The nine WORD slots stay put. Drop onto an occupied WORD slot to swap tiles. Tap a WORD tile to send it back to the six-slot bin.
+The six BIN slots and nine WORD slots stay put. New letters fill the leftmost empty BIN slot. Tap a tile to fill the first gap in the other row, or drag it to a specific slot. Drop onto an occupied slot to swap just those two tiles.
 
 Leave a gap between words. Bank highlights the first valid group of 3–9 touching letters from the left, skipping incomplete or invalid groups. Each tap scores and removes only that group. For example, with `CAT · DOG`, tap Bank twice to score both. Touching letters are checked as one whole word. A word of 6, 7, 8 or 9 letters earns a bonus of 2, 3, 5 or 8 points respectively.
 
