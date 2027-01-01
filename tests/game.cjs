@@ -1,8 +1,9 @@
 const fs=require('fs'), assert=require('node:assert/strict')
-let ui={}
+let ui={}, navigator={}, File=class{constructor(parts,name){this.name=name}}
+assert.match(fs.readFileSync('index.html','utf8'),/<canvas id="shade"/)
 function mock(){return {style:{},dataset:{},children:[],parentElement:{classList:{toggle(){}}},setAttribute(){},append(t){this.children.push(t)},replaceChildren(){this.children=[]},classList:{toggle(){},remove(){},add(){}},getContext(){return {}},showModal(){this.open=true},close(){this.open=false},setPointerCapture(){},getBoundingClientRect(){return{x:0,y:0,left:0,top:0,width:844,height:390}},offsetHeight:42,offsetWidth:47}}
 let document={getElementById:id=>ui[id]??=mock(),querySelectorAll:()=>[],createElement:mock},window={matchMedia:()=>({matches:false})},innerWidth=844,innerHeight=390
-eval(['words','art','harbor','game'].map(n=>fs.readFileSync(''+n+'.js','utf8').split('card();reset();layout()')[0]).join('\n')+`
+eval(['words','art','harbor','letters','results','game'].map(n=>fs.readFileSync(''+n+'.js','utf8').split('card();reset();layout()')[0]).join('\n')+`
 $('builder').getBoundingClientRect=()=>({left:80,top:10,bottom:52,right:530,width:450})
 $('rack').getBoundingClientRect=()=>({left:80,top:60,bottom:102,right:330,width:250})
 fly=()=>{};on=false;W=844;H=390;F=245;X=346;horizon=150;scale=1
@@ -111,10 +112,10 @@ for(const rate of [.32,.5,1]){
   if(remaining<10&&rack.length<BIN)collect(target(2,2,'sign','Z',2))
  }
  assert.equal(stage,'air')
- assert.equal(targets.length,10)
+ assert.equal(targets.filter(t=>t.float).length,10)
  rack=[];chosen=[];showRack();run(1)
  let saved=remaining;portrait=true;run(2);assert.equal(remaining,saved);portrait=false
- const t=targets[3];shoot(floatPos(t));run(.3);assert.ok(t.hit)
+ const t=targets.filter(t=>t.float)[3];shoot(floatPos(t));run(.3);assert.ok(t.hit)
  assert.equal(rack[0].ch,t.char);pick(rack[0]);run(1);assert.ok(motion<.26)
  exitWord();run(6);assert.equal(stage,'dive')
  run(2);let bubble=targets.find(t=>t.type==='bubble'&&t.age<2&&visible(t))
@@ -126,4 +127,53 @@ for(const rate of [.32,.5,1]){
  $('again').onclick();assert.equal(state,'ready');assert.equal(stage,'road');assert.equal(remaining,CAP)
 }
 console.log('Passed six slots, bridge approach, midair shots, portrait freeze, slow motion, fish bubbles, time cap, underwater banking, ocean floor and restart.')
+
+reset();start();assert.equal(pool.match(/[AEIOU]/g).length,12)
+chosen=[...'CAT'].map(ch=>({ch}));showRack();let savedFuel=remaining
+clearTray('word');assert.equal(chosen.length,0);assert.equal(letters(),'RA')
+clearTray('bin');assert.equal(letters(),'');assert.equal(remaining,savedFuel)
+clearTray('word');assert.equal(word(),'CAT');assert.equal(letters(),'')
+clearTray('bin');assert.equal(letters(),'RA')
+clearTray('bin');expireUndo(performance.now()+2500);clearTray('bin');assert.equal(letters(),'')
+reset();start();distance=31;targets=[];streetLife()
+let jazz=targets.filter(t=>t.shop?.name==='JAZZ CLUB')
+assert.equal(jazz.map(t=>t.char).join(''),'JAZZCLUB')
+for(let t of jazz.slice(0,4))shoot(targetPos(t))
+run(.24);assert.equal(letters(),'RAJAZZ')
+for(let i=0;i<4;i++)pick(rack[2])
+assert.equal(word(),'JAZZ');$('bank').onclick();assert.equal(score,32)
+assert.ok(runSummary().text.includes('JAZZ'));assert.equal(runSummary().top.pts,32)
+reset();start();pace=.5
+while(distance<FINISH-.06&&state==='run')physics(1/120)
+assert.equal(stage,'bridge')
+assert.ok(jumpLetters.every(l=>visible(l)&&targets.includes(l)))
+rack=[];showRack()
+shoot(jumpPos(jumpLetters[0]));run(.25)
+assert.equal(stage,'air');assert.equal(letters(),'J')
+for(const l of jumpLetters.slice(1))shoot(jumpPos(l))
+run(.2);assert.equal(letters(),'JUMP');assert.ok(jumpLetters.every(l=>l.hit))
+for(let i=0;i<4;i++)pick(rack[0])
+assert.equal(word(),'JUMP');$('bank').onclick();assert.ok(score>0)
+run(9);assert.equal(stage,'dive');let initial=remaining;portrait=true;run(3);assert.equal(initial,remaining);portrait=false
+const bright=batteryPower()
+run(9);assert.ok(batteryPower()<bright*.5)
+run(6);assert.equal(batteryPower(),0);assert.equal(remaining,0);assert.ok($('modal').innerHTML.includes('SHARE SCORE'))
+assert.ok(playLink.includes('kevinhegg.github.io/GrandTheftVowel/'))
+let sent,copy
+makePostcard=(_,cb)=>cb({})
+navigator.share=async data=>{sent=data}
+navigator.canShare=()=>true
+showResults()
+$('shareScore').onclick()
+assert.equal(sent.url,playLink)
+assert.ok(sent.text.includes('JUMP'))
+assert.equal(sent.files[0].name,'Grand-Theft-Vowel-'+score+'.png')
+navigator.canShare=()=>false
+$('shareScore').onclick()
+assert.equal(sent.files,undefined)
+navigator.share=null
+navigator.clipboard={writeText:async s=>{copy=s}}
+$('shareScore').onclick()
+assert.ok(copy.includes(playLink)&&copy.includes('JUMP'))
+console.log('Passed separate tray clear and undo, rapid JAZZ, JUMP across takeoff, and share summary.')
 `)

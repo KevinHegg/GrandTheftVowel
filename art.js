@@ -103,7 +103,7 @@ function ground(){
  line(a.x,a.y,b.x,b.y,i%3?'#170e2c45':'#ff9c982f',max(.6,.022*a.s))
  }
 }
-function building(d,z,i){
+function building(d,z,i,n){
  let f=facades[i],a=proj(d*8.35,z),b=proj(d*8.35,z+10),h=f.height/12
  if((a.x<0&&b.x<0)||(a.x>W&&b.x>W))return
  let t=a.y-a.s*h
@@ -139,13 +139,13 @@ function building(d,z,i){
   c.translate((a.x+b.x)/2,mid.y)
   c.transform(1,d*F*(4.2-38/12)/(8.35*X),0,1,0,0)
   const name=['ARCADE','MOTEL','PIZZA','CLUB','DINER','TURBO','HOTEL','DISCO','TACOS'][i]
-  txt(name,0,0,min(mid.s*1.22,width/(name.length*.83)),['#29f3ef','#ff4399','#ffad3c'][i%3])
+  streetText("shop"+d+"/"+n,name,0,0,min(mid.s*1.22,width/(name.length*.83)),['#29f3ef','#ff4399','#ffad3c'][i%3])
   c.restore()
  }
  if(i%3==1&&z<35){
  c.save();c.translate(round(a.x),round(a.y-3.4*a.s));c.scale(a.s/15,a.s/15)
  let off=d==1?-15:0;box(off-2,-54,19,60,'#1b1330');box(off,-52,15,56,i===4?'#4dfff3':'#f45392');box(off+1,-51,13,54,'#542056')
- ;[...({1:'MOTEL',4:'DINER',7:'DISCO'})[i]].forEach((l,j)=>txt(l,off+7,-45+j*10,10,'#fff192'));c.restore()
+ streetText('upright'+d+'/'+n,({1:'MOTEL',4:'DINER',7:'DISCO'})[i],off+7,-45,10,'#fff192','Heavy',true);c.restore()
  }}
 let trees=[]
 function palm(d,z,i){
@@ -182,7 +182,7 @@ function stripes(z){
  }
  strip(-5.5,5.5,z-.51,z-.32,'#fff2d57d')
 }
-function kiosk(d,z,variant){
+function kiosk(d,z,variant,n){
  const p=proj(7.16*d,z),u=p.s/16
  if(p.x<-20*u||p.x>W+20*u)return
  c.save();c.translate(round(p.x),round(p.y));c.scale(u,u)
@@ -197,7 +197,7 @@ function kiosk(d,z,variant){
  box(4,-23,5,4,'#fffe95');box(5,-24,3,1,red)
  box(-14,-24,9,6,'#ff7140');box(-14,-24,9,1,sun)
  box(-12,-27,4,3,'#ffe59f')
- txt(variant?'TACOS':'SODA',0,-11,8,ink,'Bar')
+ streetText('stand'+d+'/'+n,variant?'TACOS':'SODA',0,-11,8,ink,'Bar')
  poly(ink,-20,-31,-5,-42,6,-42,20,-31,20,-27,-20,-27)
  for(let i=0;i<7;i++){
   let x=-19+i*5.5,col=i%2?sun:red
@@ -282,10 +282,10 @@ function city(){
     if(pier>=5&&pier<12){
      waterfront(d,z,n)
      if(pier===9)wheel(d,z+6)
-    }else building(d,z,((n+1000)*7+d*2+2)%9)
+    }else building(d,z,((n+1000)*7+d*2+2)%9,n)
    }
    if(n%2===0&&z+5>-4)palm(d,z+5,n+100)
-   if((n+d)%4===0&&z+4>-3)kiosk(d,z+4,(n+1)%8<4)
+   if((n+d)%4===0&&z+4>-3)kiosk(d,z+4,(n+1)%8<4,n)
    if(n%2===0&&z+1>-4)lamp(d,z+1)
   }
  }
@@ -304,7 +304,7 @@ function city(){
   }
  }
 }
-function vehicle(p,paint,lean=0,hero=false){
+function vehicle(p,paint,lean=0,hero=false,id=0){
  let [base,light,shade]=paint,k='#120e25',r=p.s*(hero?(landscape?3.48:2.88):2.4)/100
  c.save();c.translate(round(p.x),round(p.y));c.scale(r,r)
  if(!hero||!launched()){
@@ -333,7 +333,9 @@ function vehicle(p,paint,lean=0,hero=false){
  box(24,-6,11,4,'#847997');box(25,-5,9,3,k)
  if(hero&&car.speed>6&&stage!=='dive'){let n=3+sin(clock*40)*2;poly('#ff752d',25,-3,34,-3,30,n+1);poly('#fff898',27,-3,32,-3,30,n-2)}
  c.restore()}
- box(-11,-16,22,9,k);box(-9,-15,18,7,'#ffe4a8');txt(hero?'GTV':'NPC',0,-12,7,k,'Bar')
+ box(-11,-16,22,9,k);box(-9,-15,18,7,'#ffe4a8');
+ if(id==='card')txt('GTV',0,-12,7,k,'Bar')
+ else streetText(hero?'player':'plate'+id,hero?'GTV':'NPC',0,-12,7,k,'Bar')
  if(hero){
  for(let d of [-1,1])box(d*32-2,-32,4,8,k)
  box(-48,-32,96,5,k);box(-48,-33,96,2,light);box(-47,-31,94,1,shade)
@@ -355,7 +357,7 @@ function runner(p,phase){
 function socket(t){
  const {side,name}=t.shop,p=proj(side*9.1,t.z)
  const unit=min(1/scale,H/360,W/650)
- const pitch=clamp(p.s*2.45,29*unit,34*unit)
+ const pitch=min(clamp(p.s*2.45,29*unit,34*unit),W*.285*9/name.length/9)
  const x=p.x+side*(pitch*(name.length*.5-.24))
  const y=max(min(58/scale,H*.152)+pitch*.82,horizon-pitch*1.71)
  return {x:x+(t.slot-(name.length-1)/2)*pitch,y,r:pitch*.5,pitch,cx:x,s:p.s}
@@ -410,7 +412,7 @@ function chicken(p,phase,face){
 }
 function board(t){
  if(t.hit)return;let p=proj(t.x,t.z),a=targetPos(t),r=a.r
- if(t.type=='car') vehicle(p,t.paint)
+ if(t.type=='car') vehicle(p,t.paint,0,false,t.id)
  if(t.cross){
   const body={...p,s:a.body},dir=Math.sign(t.cross)
   if(t.type==='chicken')chicken(body,t.step,dir)

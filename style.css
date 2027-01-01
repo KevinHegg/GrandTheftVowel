@@ -190,3 +190,45 @@ footer.tight #tip,footer.tight #hint{display:none}
 #bank.ready.long span{letter-spacing:0}
 @media(max-width:740px){#route{top:10px;left:31%;font-size:11px;padding:.4em .45em}}
 @media(max-width:620px){#route:before{display:none}}
+.clear{display:flex;flex-direction:column;align-items:stretch;justify-content:space-evenly;align-self:stretch;line-height:1;gap:1px}
+.clear b{font:calc(var(--u)*.245)/1 Bar;color:#ffd4db;letter-spacing:.5px;border:1px solid #fc8da57d;padding:3px 0;background:#5b2949;border-radius:5px}
+.clear:disabled b{opacity:.52;filter:grayscale(.7)}
+.clear.undo b{background:#7af3d3;color:#161730;border-color:#cdfced}
+#shade{position:absolute;z-index:32;inset:0;width:100%;height:100%;pointer-events:none}
+.fuel.battery:before{content:"BAT";color:currentColor}
+.fuel.battery #fuel:after{content:"s";font-size:.8em}
+dialog.results{padding:0;overflow:hidden;width:min(690px,86vw);max-width:94vw;max-height:96dvh;border:2px solid #9078c0;background:#18152f;border-radius:19px;color:#fff9dc;box-shadow:0 8px #070818,0 20px 65px #08041b80}
+.results::backdrop{background:#08061cca}
+.results.lightsOut[open]{animation:reveal .28s .64s ease-out backwards}
+@keyframes reveal{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.runCard{display:grid;grid-template-columns:46% 54%;grid-template-rows:min(55dvh,255px) auto auto}
+.total,.recap{display:flex;flex-direction:column;justify-content:center;min-height:0}
+.total{align-items:center;position:relative;isolation:isolate;background:linear-gradient(180deg,#432067 0%,#a13974 41%,#f87167 72%,#261b45 73%);overflow:hidden}
+.total:before{content:"";position:absolute;z-index:-1;top:25%;width:61%;aspect-ratio:1;border-radius:50%;background:repeating-linear-gradient(transparent 0 7%,#d64d7a 7% 9%),linear-gradient(#ffe369,#f26459)}
+.total:after{content:"";position:absolute;inset:45% 0 0;z-index:-1;background:linear-gradient(#22183e,#15152e);clip-path:polygon(0 0,10% 0,10% 16%,16% 16%,16% 8%,22% 8%,22% 25%,32% 25%,32% 14%,70% 14%,70% 17%,82% 17%,82% 5%,90% 5%,90% 15%,95% 15%,95% 1%,100% 1%,100% 100%,0 100%)}
+.brand{width:clamp(96px,36dvh,185px);aspect-ratio:330/140;background:var(--brand) center/contain no-repeat;margin-bottom:1dvh}
+.results h2{font:clamp(13px,4dvh,20px)/1 Bar;letter-spacing:1.2px;color:#fff;margin:0;background:#21132d;padding:4px 9px;border-radius:5px}
+.bigScore{font:italic clamp(36px,13dvh,68px)/1.11 Heavy;color:#ffe274;text-shadow:0 3px #e14e6e,0 6px #100d25;letter-spacing:-1px;margin-bottom:1.7dvh}
+.bigScore small{font:clamp(16px,5dvh,26px) Bar;letter-spacing:1px;text-shadow:none}
+.best{font:clamp(15px,4.2dvh,20px)/1.2 Bar;color:#dbd2f7}
+.best b{color:#ffefac;margin-left:5px}
+.recap{padding:clamp(9px,3.4dvh,20px) clamp(12px,2.6vw,25px);background:linear-gradient(145deg,#332859,#171731);gap:1.5dvh}
+.recapTop,.recap li,.runActions{display:flex;justify-content:space-between;align-items:center}
+.recapTop{color:#fef6e4;text-transform:uppercase;letter-spacing:1px;font-size:clamp(16px,5.2dvh,24px)}
+.recapTop span{color:#9cf2eb}
+.recap ol,.emptyRun{margin:0;padding:0;overflow:auto;flex:1;min-height:0}
+.recap ol{scrollbar-width:thin;scrollbar-color:#9078c0 transparent;padding-right:5px}
+.recap li{font:clamp(14px,4.25dvh,19px)/1.24 Heavy;padding:clamp(4px,1.15dvh,7px) 0;border-top:1px solid #ffffff28;letter-spacing:.6px}
+.recap li:first-child{color:#ffdc70}
+.recap li b{color:#7df7d9;font:inherit}
+.runNote,.emptyRun{font:clamp(14px,4dvh,18px)/1.28 Bar;color:#dfd9fa}
+.runActions{grid-column:1/-1;gap:12px;padding:clamp(9px,3dvh,16px) clamp(14px,2.4vw,22px) clamp(12px,4dvh,21px)}
+.runActions button{width:50%;height:clamp(37px,11dvh,51px);border-radius:10px;font:clamp(13px,4dvh,18px) Heavy;display:flex;gap:7px;align-items:center;justify-content:center}
+.runActions svg{width:1.22em;height:1.22em}
+.runActions button:focus:not(:focus-visible){outline:none}
+#shareScore{color:#f8f5ff;background:#453766;box-shadow:inset 0 1px #c9b3ef,0 4px #291d48}
+#again{background:linear-gradient(#fff099,#ffbe39);color:#211630;box-shadow:inset 0 2px #fff4b9,0 4px #c14c4a}
+#shareStatus{grid-column:1/-1;text-align:center;color:#8cf3dc}
+#shareStatus:not(:empty){padding-bottom:7px;font-size:15px}
+#shareStatus input{width:90%;user-select:text;-webkit-user-select:text}
+@media(max-height:300px){.brand{width:27dvh}.runCard{grid-template-rows:52dvh auto auto}.results h2{font-size:12px}.runActions{padding-block:7px 10px}}

@@ -7,7 +7,7 @@ Steer down a neon boulevard and steal letters to spell words before the fuel run
 ## On the road
 
 - Drag left or right to steer. Pull down to brake. Release to recenter.
-- Tap a target, a crossing chicken or pedestrian, or an individual glowing letter on a marquee. Each sign letter can be collected once.
+- Tap a target, a crossing chicken or pedestrian, or individual letters on marquees, storefronts, food carts and license plates. Each letter can be taken once. Tap both Zs in JAZZ CLUB to steal JAZZ. A sign shot slows time for the next tap.
 - Tap the cannon for the nearest letter or drag it to aim. Drive into targets to collect them. Rammed vowels earn double points.
 - Tap the bomb to collect up to three letters. Bank a word to reload it.
 
@@ -15,11 +15,17 @@ Steer down a neon boulevard and steal letters to spell words before the fuel run
 
 Tap or drag tiles between the six-slot bin and the nine-slot word row. Drag sideways to reorder. Each move slows the road and fuel use to a quarter of normal for four seconds. A star matches any one letter and scores zero. Bank turns green when the word is valid. Flick a tile past the word row to convert its value into fuel.
 
+Clear empties only the row you tap and earns no fuel. Undo lasts 2.4 seconds or until you put something in that row. For a quick play, clear the bin, shoot J, A, Z, Z, then tap those four tiles into the empty word row and bank them.
+
+The random letter bag contains 12 vowels in 46 letters. Fixed signs and the opening targets have their own letters.
+
 ## The bridge
 
-The flag shows your distance to the jump. Reach 400 m before the tank runs dry. Leave some room in the bin for the ten letters that appear at takeoff.
+The flag shows your distance to the jump. Reach 400 m before the tank runs dry. You can shoot J, U, M and P separately as the bridge ends and keep shooting those same letters in the air. Ten more targets appear at takeoff.
 
 After launch, the meter counts down seven seconds in the air and thirteen underwater. Tap the bubbles that fish blow as you sink. Moving tiles still slows time. Flicking tiles can buy up to five extra seconds in total. Only words banked before the countdown ends score points.
+
+The headlights dim across the board as the battery drains. Reduced motion skips the last flickers. The scorecard lists words by points. Share Score sends your score and the game link to the device share sheet, with a square PNG when supported. If sharing is unavailable, the game copies the text and link or lets you select them.
 
 ## Run locally
 

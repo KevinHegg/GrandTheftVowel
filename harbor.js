@@ -1,9 +1,10 @@
 // The road ends at the lip of the ramp. After that, the meter counts down
 // in game seconds. The same time scale drives targets, fish and the car.
 const BRIDGE=320, FINISH=400, FLIGHT=7, DIVE=13
-let stage,stageTime,extra,launchScore,depth,fishCount,swimmers
+let jumpLetters,stage,stageTime,extra,launchScore,depth,fishCount,swimmers
 function launched(){return stage==='air'||stage==='dive'}
 function resetHarbor(){
+ jumpLetters=[...'JUMP'].map((char,slot)=>({...target(0,9,'jump',char,0,60000+slot),jump:true,slot}))
  stage='road';stageTime=extra=launchScore=depth=fishCount=0;swimmers=[]
 }
 function updateRoute(){
@@ -21,9 +22,9 @@ function floating(ch,i,kind){
 function takeOff(){
  distance=FINISH;stage='air';stageTime=0;launchScore=score
  remaining=FLIGHT+DIVE
- shots=[];targets=[];streak=[];booms=[]
+ shots=shots.filter(s=>s.t?.jump);targets=[...jumpLetters];streak=[];booms=[]
  // Two arcs with a gap for the player's silhouette. Seed both common letters and a wild.
- const spread=[...'STAE*RIONL']
+ const spread=[...'STAE*RINCL']
  for(let i=spread.length-1;i>0;i--){
   const j=Math.floor(Math.random()*(i+1))
   ;[spread[i],spread[j]]=[spread[j],spread[i]]
@@ -33,8 +34,9 @@ function takeOff(){
  toast('');sound(120,760,.65,.09);shake=.52
 }
 function dive(){
- stage='dive';stageTime=0;flash=.96;shake=1.2
+ stage='dive';stageTime=0;hud();flash=.96;shake=1.2
  // Any unclaimed letters that hit the water remain in bubbles briefly.
+ targets=targets.filter(t=>!t.jump)
  for(const t of targets){
   const p=floatPos(t)
   t.type='bubble';t.bx=p.x/W;t.by=p.y/H;t.age=0;t.rise=.14
@@ -45,7 +47,7 @@ function advanceHarbor(dt){
  // Touch down just before the scorecard so the last beat is visible.
  if(stage==='dive')depth=min(1,depth+(1-depth)*dt/max(dt,remaining-1.15))
  stageTime+=dt;remaining=max(0,remaining-dt)
- for(const t of targets)t.age+=dt
+ for(const t of targets)if(t.float)t.age+=dt
  if(stage==='air'&&stageTime>=FLIGHT)dive()
  if(stage==='dive'){
   if(stageTime>=fishCount*2.65){
@@ -56,7 +58,7 @@ function advanceHarbor(dt){
    const age=stageTime-f.start
    if(f.puffs<2&&age>=.91+f.puffs*.81){
     const mouth=fishPos(f)
-    const t=floating(f.puffs?drawLetter():('EAIO*U')[f.i%6],f.i*2+f.puffs,'bubble')
+    const t=floating(drawLetter(),f.i*2+f.puffs,'bubble')
     t.bx=mouth.x/W+f.dir*.044;t.by=mouth.y/H-.018;t.rise=.078
     ++f.puffs;sound(300+f.puffs*60,850,.17,.065)
    }
@@ -168,12 +170,7 @@ function paintBridge(){
    box(a.x,a.y-k*s,b.x-a.x,s*.68,'#ae344d')
    box(a.x,a.y-k*s,b.x-a.x,s*.17,'#ffa164')
   }
-  if(z===end&&z>4){
-   const y=a.y-8.21*s
-   box(a.x+2.65*s,y-s,6.7*s,2*s,'#ffe477')
-   box(a.x+2.8*s,y-.84*s,6.4*s,1.68*s,'#291930')
-   txt('JUMP',a.x+6*s,y,s*1.48,'#ffe37a','Bar')
-  }
+
  }
 }
 function fish(p,dir,size,phase,variant,small=false){
@@ -292,6 +289,7 @@ function paintHarbor(){
   c.fillStyle='#1f183c';c.beginPath();c.ellipse(p.x,proj(0,0).y+H*.005+H*.83*(1-depth),p.s*1.68,p.s*.22,0,0,pi*2);c.fill()
   c.restore()
  }
+ if(stage==='dive')headlights(p,batteryPower())
  c.save();c.translate(p.x,p.y);c.rotate(p.tilt)
  vehicle({x:0,y:0,s:p.s},teal,car.lean*.4,true)
  c.restore()
@@ -310,5 +308,65 @@ function paintHarbor(){
    disk(p.x+(i%2?1:-1)*p.s*(1.1+.34*sin(i+stageTime*4)),p.y-H*k*.33,1+3*k,'#d1fffc80')
   }
  }
- for(const t of targets)glowLetter(t)
+ for(const t of targets)if(t.float)glowLetter(t)
+}
+
+// The battery follows the game clock. Tile focus and pause affect the beams too.
+function batteryPower(){
+ if(stage!=='dive')return 1
+ const charge=clamp(remaining/DIVE,0,1)
+ const flutter=window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:
+  .44*Math.exp(-(((remaining-1.35)/.12)**2))+.66*Math.exp(-(((remaining-.43)/.11)**2))
+ return clamp(Math.pow(charge,.72)*(1-flutter),0,1)
+}
+function headlights(p,power){
+ // Two forward beams spread from the front corners towards the bubble field.
+ c.save();c.globalCompositeOperation='screen'
+ for(const d of [-1,1]){
+  c.save();c.translate(p.x+d*p.s*1.04,p.y-p.s*.82)
+  c.rotate(d*.78+p.tilt*.55)
+  const len=H*.9
+  const g=grad(0,-len,'#fffee6ce','#9ff9ff76','#51d6ff00')
+  c.globalAlpha=power*.76
+  for(let i=0;i<6;i++){
+   let width=len*(.28+i*.092)
+   c.globalAlpha=power*.16
+   poly(g,-5,0,-width,-len,width,-len,5,0)
+  }
+  c.restore()
+  const x=p.x+d*p.s*1.36,y=p.y-p.s*.91
+  const halo=c.createRadialGradient(x,y,0,x,y,p.s*.94)
+  halo.addColorStop(0,'#ffffdc');halo.addColorStop(.28,'#c5ffffaf');halo.addColorStop(1,'#8fffff00')
+  c.globalAlpha=power;disk(x,y,p.s*.94,halo)
+ }
+ c.restore()
+}
+function dimBoard(){
+ const shade=$('shade')
+ if(stage!=='dive'){shade.hidden=true;return}
+ shade.hidden=false
+ const power=batteryPower(),p=flyingCar()
+ // Use a small, smooth light mask in front of the whole playfield, including the trays.
+ const width=640,height=round(width*H/W)
+ if(shade.width!==width||shade.height!==height){shade.width=width;shade.height=height}
+ const l=shade.getContext('2d')
+ l.setTransform(width/W,0,0,height/H,0,0);l.clearRect(0,0,W,H)
+ l.fillStyle='#010419';l.globalAlpha=remaining<=0?1:.91-.52*power
+ l.fillRect(0,0,W,H)
+ if(remaining<=0)return
+ l.globalCompositeOperation='destination-out'
+ function light(x,y,rx,ry,angle,intensity){
+  l.save();l.translate(x,y);l.rotate(angle);l.scale(rx,ry)
+  const g=l.createRadialGradient(0,0,0,0,0,1)
+  g.addColorStop(0,'#000');g.addColorStop(.54,'#000b');g.addColorStop(1,'#0000')
+  l.globalAlpha=intensity; l.fillStyle=g;l.fillRect(-1,-1,2,2);l.restore()
+ }
+ for(const d of [-1,1]){
+  light(p.x+d*W*.19,p.y-H*.22,W*.4,H*.23,-d*.43, power)
+  light(p.x+d*W*.15,p.y+H*.21,W*.34,H*.35,d*.16,power*.92)
+ }
+ light(p.x,p.y,W*.18,H*.26,0,.87*power)
+ // The battery and pause button remain readable up to the last instant.
+ light(W*.715,H*.075,W*.42,H*.17,0,.74)
+ l.globalCompositeOperation='source-over';l.globalAlpha=1
 }

@@ -1,0 +1,94 @@
+// The transformed letter centers double as touch targets on the painted scenery.
+// Reuse the same entry for each physical bulb as the camera passes a sign.
+const lettering=new Map()
+let paintFrame=0
+function streetText(key,name,x,y,size,color,font='Heavy',vertical=false){
+ c.save()
+ c.font=size+'px '+font;c.textBaseline='middle';c.textAlign='center'
+ const m=c.getTransform(),sx=W/canvas.width,sy=H/canvas.height
+ const widths=[...name].map(l=>c.measureText(l).width)
+ let left=x-widths.reduce((a,b)=>a+b,0)/2
+ for(let i=0;i<name.length;i++){
+  const dx=vertical?x:left+widths[i]/2,dy=vertical?y+i*size:y
+  left+=widths[i]
+  const id=key+'-'+i
+  let t=lettering.get(id)
+  if(!t){
+   t={painted:true,char:name[i],type:'letter',z:9,x:0,v:0,vx:0,hit:false}
+   lettering.set(id,t)
+  }
+  const w=widths[i]*Math.hypot(m.a*sx,m.b*sy),h=size*Math.hypot(m.c*sx,m.d*sy)
+  t.frame=paintFrame
+  t.point={x:(m.a*dx+m.c*dy+m.e)*sx,y:(m.b*dx+m.d*dy+m.f)*sy,r:max(3,h*.52),width:w,height:h,s:h}
+  c.fillStyle=t.hit?'#27123688':color;c.fillText(name[i],dx,dy)
+ }
+ c.restore()
+}
+function signUnderFinger(a){
+ let match,dist=Infinity
+ for(const t of lettering.values()){
+  if(t.frame!==paintFrame||!visible(t)||shots.some(s=>s.t===t))continue
+  const p=t.point
+  if(abs(a.x-p.x)>max(6/scale,p.width*.62)||abs(a.y-p.y)>max(7/scale,p.height*.63))continue
+  const d=Math.hypot(a.x-p.x,a.y-p.y)
+  if(d<dist){match=t;dist=d}
+ }
+ return match
+}
+
+// Physical JUMP bulbs stay with the player from the gantry through the flight.
+function jumpPos(t){
+ const approach=clamp(1-(FINISH-distance)/60,0,1)
+ const pitch=min(H*.105,W*.056,(30+10*approach)/scale)
+ const y=H*(.25-.058*approach)
+ return {x:W/2+(t.slot-1.5)*pitch,y,r:pitch*.47,pitch,s:pitch}
+}
+function drawJump(){
+ const {y,pitch}=jumpPos(jumpLetters[0])
+ c.save();c.translate(W/2,y);c.scale(pitch/36,pitch/36)
+ if(stage==='bridge'){
+  for(const d of [-1,1]){
+   box(58*d-2,-51,4,35,'#35182e');box(58*d-1,-51,1,35,'#ef8652')
+  }
+ }
+ box(-80,-23,160,49,'#1d1231');box(-78,-21,156,44,'#ff8055')
+ box(-76,-19,152,40,'#371634')
+ for(let j=0;j<19;j++)for(const dy of [-20,22])disk(j*8-72,dy,1.6,'#fff5ac')
+ for(const l of jumpLetters){
+  const x=(l.slot-1.5)*36
+  box(x-16,-16,32,34,l.hit?'#170e25':'#ffac34')
+  box(x-16,-16,32,31,l.hit?'#231634':'#ffe477')
+  txt(l.char,x-1,-1,25,l.hit?'#6e4755':'#291632')
+  if(!l.hit)txt(POINTS[l.char],x+11,10,10,'#411c32','Bar')
+ }
+ c.restore()
+}
+const cleared={word:null,bin:null}
+function clearTray(which){
+ if(drag||portrait||state==='end'||$('modal').open)return
+ const row=which==='word'?chosen:rack,save=cleared[which]
+ if(row.length){
+  cleared[which]={tiles:row.splice(0),until:performance.now()+2400}
+  sound(480,180,.11)
+ }else if(save&&performance.now()<save.until){
+  row.push(...save.tiles);cleared[which]=null
+  sound(240,580,.12)
+ }else return
+ start();focusWord();showRack()
+}
+function clearLabel(which,row){
+ const b=$(which==='word'?'clearWord':'clearBin')
+ if(row.length)cleared[which]=null
+ const undo=cleared[which]!==null
+ b.disabled=!undo&&!row.length
+ b.classList.toggle('undo',undo)
+ b.setAttribute('aria-label',(undo?'Undo clear ':'Clear ')+(which==='word'?'word row':'letter bin'))
+ $(which+'Action').textContent=undo?'UNDO':'CLEAR'
+}
+function expireUndo(now){
+ for(const which of ['word','bin'])if(cleared[which]&&now>=cleared[which].until){
+  cleared[which]=null;clearLabel(which,which==='word'?chosen:rack)
+ }
+}
+$('clearWord').onclick=()=>clearTray('word')
+$('clearBin').onclick=()=>clearTray('bin')
