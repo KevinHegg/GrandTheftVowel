@@ -2,7 +2,7 @@ const fs=require('fs'), assert=require('node:assert/strict')
 let ui={}
 function mock(){return {style:{},dataset:{},children:[],parentElement:{classList:{toggle(){}}},setAttribute(){},append(t){this.children.push(t)},replaceChildren(){this.children=[]},classList:{toggle(){},remove(){},add(){}},getContext(){return {}},showModal(){this.open=true},close(){this.open=false},setPointerCapture(){},getBoundingClientRect(){return{x:0,y:0,left:0,top:0,width:844,height:390}},offsetHeight:42,offsetWidth:47}}
 let document={getElementById:id=>ui[id]??=mock(),querySelectorAll:()=>[],createElement:mock},window={matchMedia:()=>({matches:false})},innerWidth=844,innerHeight=390
-eval(['words','art','game'].map(n=>fs.readFileSync(''+n+'.js','utf8').split('card();reset();layout()')[0]).join('\n')+`
+eval(['words','art','harbor','game'].map(n=>fs.readFileSync(''+n+'.js','utf8').split('card();reset();layout()')[0]).join('\n')+`
 $('builder').getBoundingClientRect=()=>({left:80,top:10,bottom:52,right:530,width:450})
 $('rack').getBoundingClientRect=()=>({left:80,top:60,bottom:102,right:330,width:250})
 fly=()=>{};on=false;W=844;H=390;F=245;X=346;horizon=150;scale=1
@@ -26,10 +26,10 @@ let flick=(b,dy)=>{b.onpointerdown(input(100,80));b.onpointerup(input(100,80+dy)
 flick($('rack').children[0],-100);assert.equal(remaining,26);assert.equal(letters(),'A')
 pick(rack[0]);flick($('builder').children[0],60);assert.equal(remaining,27);assert.equal(chosen.length,0)
 rack=[{ch:'Z'}];remaining=58;fuelTile(rack[0],rack);assert.equal(remaining,60)
-rack=[{ch:'R'}];pick(rack[0]);rack=[...'ABCDE'].map(ch=>({ch}));pick(chosen[0]);assert.equal(chosen.length,1);assert.equal(letters(),'ABCDE')
-rack.pop();pick(chosen[0]);assert.equal(letters(),'ABCDR')
-chosen=[...'BUTTERFLY'].map(ch=>({ch}));pick(rack[0]);assert.equal(word(),'BUTTERFLY');assert.equal(letters(),'ABCDR')
-let t=target(0,1,'sign','Z',2);collect(t,true);assert.equal(letters(),'ABCDR');assert.ok(!t.hit)
+rack=[{ch:'R'}];pick(rack[0]);rack=[...'ABCDEF'].map(ch=>({ch}));pick(chosen[0]);assert.equal(chosen.length,1);assert.equal(letters(),'ABCDEF')
+rack.pop();pick(chosen[0]);assert.equal(letters(),'ABCDER')
+chosen=[...'BUTTERFLY'].map(ch=>({ch}));pick(rack[0]);assert.equal(word(),'BUTTERFLY');assert.equal(letters(),'ABCDER')
+let t=target(0,1,'sign','Z',2);collect(t,true);assert.equal(letters(),'ABCDER');assert.ok(!t.hit)
 run(70);assert.equal(state,'end')
 $('again').onclick();assert.equal(letters(),'RA');assert.equal(remaining,60)
 assert.equal(words.size,105233)
@@ -92,4 +92,38 @@ for(const rate of [.32,.5,1]){
  assert.ok(targets.length<35)
 }
 console.log('Passed moving chicken, crossing pedestrian, separate Zs, collision, scrolling and cleanup at every pace.')
+
+assert.equal(BIN,6)
+for(const rate of [.32,.5,1]){
+ reset();start();pace=rate
+ assert.equal($('rack').children.length,6)
+ assert.equal($('capacity').textContent,'BIN 2/6')
+ let steps=0
+ while(stage==='road'&&steps++<100){
+  run(1)
+  if(remaining<30&&rack.length)fuelTile(rack[0],rack)
+  if(remaining<25&&rack.length<BIN)collect(target(2,2,'sign','Z',2))
+ }
+ assert.equal(stage,'bridge');assert.ok(distance>=BRIDGE&&distance<FINISH)
+ while(stage==='bridge'&&steps++<180){
+  run(.25)
+  if(remaining<10&&rack.length)fuelTile(rack[0],rack)
+  if(remaining<10&&rack.length<BIN)collect(target(2,2,'sign','Z',2))
+ }
+ assert.equal(stage,'air')
+ assert.equal(targets.length,10)
+ rack=[];chosen=[];showRack();run(1)
+ let saved=remaining;portrait=true;run(2);assert.equal(remaining,saved);portrait=false
+ const t=targets[3];shoot(floatPos(t));run(.3);assert.ok(t.hit)
+ assert.equal(rack[0].ch,t.char);pick(rack[0]);run(1);assert.ok(motion<.26)
+ exitWord();run(6);assert.equal(stage,'dive')
+ run(2);let bubble=targets.find(t=>t.type==='bubble'&&t.age<2&&visible(t))
+ assert.ok(bubble);shoot(floatPos(bubble));run(.3);assert.ok(bubble.hit)
+ rack=[{ch:'Z'}];let old=remaining;fuelTile(rack[0],rack);assert.equal(remaining,old+5)
+ rack=[{ch:'Z'}];fuelTile(rack[0],rack);assert.equal(remaining,old+5)
+ chosen=[...'FISH'].map(ch=>({ch}));showRack();$('bank').onclick();assert.ok(score>0)
+ run(20);assert.equal(state,'end');assert.equal(depth,1);assert.ok($('modal').innerHTML.includes('ocean floor'))
+ $('again').onclick();assert.equal(state,'ready');assert.equal(stage,'road');assert.equal(remaining,CAP)
+}
+console.log('Passed six slots, bridge approach, midair shots, portrait freeze, slow motion, fish bubbles, time cap, underwater banking, ocean floor and restart.')
 `)

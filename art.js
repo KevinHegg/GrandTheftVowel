@@ -1,4 +1,4 @@
-// The boulevard is projected from road coordinates in metres onto a low-resolution canvas.
+// The boulevard is projected from road coordinates in metres into a logical viewport, then rendered at display resolution.
 const $=s=>document.getElementById(s), canvas=$('street'), ctx=canvas.getContext('2d',{alpha:false})
 let landscape=false,c=ctx,W,H,horizon,F,X,sky,facades=[],scale,cos=Math.cos,sin=Math.sin,abs=Math.abs,round=Math.round,pi=Math.PI
 const min=Math.min,max=Math.max,clamp=(v,a,b)=>min(b,max(a,v)), rnd=n=>{let t=sin(n*237.5+3.1)*23459;return t-Math.floor(t)}
@@ -10,7 +10,7 @@ function grad(y,a,...k){let g=c.createLinearGradient(0,y,0,a);k.forEach((v,i)=>g
 function txt(t,x,y,size,color,font='Heavy',align='center'){c.font=size+'px '+font;c.textAlign=align;c.textBaseline='middle';c.fillStyle=color;c.fillText(t,round(x),round(y))}
 function surface(w,h,paint){let s=document.createElement('canvas');s.width=w;s.height=h;let prev=c;c=s.getContext('2d');c.imageSmoothingEnabled=false;paint();c=prev;return s}
 function drawLogo(){
- c=$('logo').getContext('2d');c.clearRect(0,0,330,140)
+ const logo=$('logo');logo.width=660;logo.height=280;c=logo.getContext('2d');c.setTransform(2,0,0,2,0,0)
  c.save();c.transform(1,0,-.225,1,32,0);c.lineJoin='round'
  for(let i=0;i<4;i++)box(2+i*6,60+i*16,292-i*3,10,['#ffeb60','#ffc034','#fe5976','#f2378d'][i])
  for(let [s,y,size,x,width] of [['VOWEL',118,86,32,244],['GRAND THEFT',51,48,25,252]]){
@@ -50,8 +50,7 @@ function blocks(){
  box(0,0,120,h,k);box(0,0,120,4,'#eb679a');box(0,5,120,3,'#221739')
  for(let a=10;a<h-48;a+=24){box(0,a+15,120,4,'#271840');for(let j=5;j<114;j+=13){box(j,a,10,14,'#24173e');if(rnd(j*a+i)>.33){box(j+1,a+2,8,10,['#ff9761','#bf539c','#ffcd85','#7e65b5'][round(rnd(j+a+i)*3)]);box(j,a+6,9,2,k)}}}
  box(0,h-49,120,49,'#1a1434');box(0,h-48,120,2,neon)
- let word=['ARCADE','MOTEL','PIZZA','CLUB','DINER','TURBO','HOTEL','DISCO','TACOS'][i]
- txt(word,60,h-38,15,neon)
+
  for(let j=0;j<120;j+=8)box(j,h-31,8,5,j%16==0?neon:'#67265f')
  for(let j=4;j<119;j+=19){box(j,h-24,16,20,grad(h-24,h-4,'#452759',i%2?'#ff4782':'#268697'));box(j+1,h-22,14,1,neon);box(j+9,h-24,1,20,'#251538')}
  })
@@ -59,7 +58,12 @@ function blocks(){
  }}
 function resize(){
  let a=portrait?{width:600,height:282}:canvas.getBoundingClientRect();scale=min(a.height/440,max(.95,a.width/350));scale=max(scale,.55)
- landscape=portrait||a.height<=570;W=canvas.width=round(a.width/scale);H=canvas.height=round(a.height/scale)
+ landscape=portrait||a.height<=570;W=round(a.width/scale);H=round(a.height/scale)
+ // Keep all hit testing in logical space. Render glyphs, trails and silhouettes
+ // at display resolution, with a pixel budget for large screens.
+ const density=min(window.devicePixelRatio||1,3,Math.sqrt(2600000/(a.width*a.height)))
+ canvas.width=round(a.width*density);canvas.height=round(a.height*density)
+ ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0)
  // Reserve a visible gap between the bumper and the upper tray on short Safari viewports.
  let trayTop=portrait?.71:$('console').getBoundingClientRect().top/a.height
  let bumper=clamp(trayTop-.045,.54,.699)
@@ -127,6 +131,16 @@ function building(d,z,i){
  for(let j=0;j<count;j++){
  let p=proj(d*8.35,z+j*10/count),q=proj(d*8.35,z+(j+1)*10/count)
  c.drawImage(f,(d==1?count-j-1:j)*120/count,0,120/count,f.height,Math.floor(min(p.x,q.x)),round(p.y-h*p.s),Math.ceil(abs(q.x-p.x))+1,round(p.s*h)+1)
+ }
+ // Draw shop lettering as one crisp run across the face, without slicing glyphs.
+ if(z<36&&abs(a.x-b.x)>14){
+  const width=abs(a.x-b.x),mid=proj(d*8.35,z+4,38/12)
+  c.save()
+  c.translate((a.x+b.x)/2,mid.y)
+  c.transform(1,d*F*(4.2-38/12)/(8.35*X),0,1,0,0)
+  const name=['ARCADE','MOTEL','PIZZA','CLUB','DINER','TURBO','HOTEL','DISCO','TACOS'][i]
+  txt(name,0,0,min(mid.s*1.22,width/(name.length*.83)),['#29f3ef','#ff4399','#ffad3c'][i%3])
+  c.restore()
  }
  if(i%3==1&&z<35){
  c.save();c.translate(round(a.x),round(a.y-3.4*a.s));c.scale(a.s/15,a.s/15)
@@ -293,8 +307,10 @@ function city(){
 function vehicle(p,paint,lean=0,hero=false){
  let [base,light,shade]=paint,k='#120e25',r=p.s*(hero?(landscape?3.48:2.88):2.4)/100
  c.save();c.translate(round(p.x),round(p.y));c.scale(r,r)
+ if(!hero||!launched()){
  c.fillStyle='#0f0b20ac';c.beginPath();c.ellipse(0,0,59,6,0,0,pi*2);c.fill()
  if(hero){c.fillStyle='#29f9f781';c.beginPath();c.ellipse(0,-1,44,4,0,0,pi*2);c.fill()}
+ }
  for(let d of [-1,1]){box(d*38-8,-18,16,19,k);box(d*38-6,-5,12,2,'#302339')}
  c.transform(1,0,lean*.18,1,0,-1)
  poly(k,-49,-9,-49,-25,-37,-32,-27,-46,26,-46,37,-32,49,-25,49,-9,42,-3,-42,-3)
@@ -315,7 +331,7 @@ function vehicle(p,paint,lean=0,hero=false){
  for(let j=20;j<42;j+=7)box(j,-20,2,8,k)
  box(37,-10,7,2,'#ff865b')
  box(24,-6,11,4,'#847997');box(25,-5,9,3,k)
- if(hero&&car.speed>6){let n=3+sin(clock*40)*2;poly('#ff752d',25,-3,34,-3,30,n+1);poly('#fff898',27,-3,32,-3,30,n-2)}
+ if(hero&&car.speed>6&&stage!=='dive'){let n=3+sin(clock*40)*2;poly('#ff752d',25,-3,34,-3,30,n+1);poly('#fff898',27,-3,32,-3,30,n-2)}
  c.restore()}
  box(-11,-16,22,9,k);box(-9,-15,18,7,'#ffe4a8');txt(hero?'GTV':'NPC',0,-12,7,k,'Bar')
  if(hero){

@@ -1,5 +1,7 @@
 # Grand Theft Vowel
 
+[Play Grand Theft Vowel](https://kevinhegg.github.io/GrandTheftVowel/)
+
 Steer down a neon boulevard and steal letters to spell words before the fuel runs out. Play in landscape. Turning the phone upright pauses the game and opens the instruction cards.
 
 ## On the road
@@ -11,7 +13,13 @@ Steer down a neon boulevard and steal letters to spell words before the fuel run
 
 ## At the trays
 
-Tap or drag tiles between the five-slot bin and the nine-slot word row. Drag sideways to reorder. Each move slows the road and fuel use to a quarter of normal for four seconds. A star matches any one letter and scores zero. Bank turns green when the word is valid. Flick a tile past the word row to convert its value into fuel.
+Tap or drag tiles between the six-slot bin and the nine-slot word row. Drag sideways to reorder. Each move slows the road and fuel use to a quarter of normal for four seconds. A star matches any one letter and scores zero. Bank turns green when the word is valid. Flick a tile past the word row to convert its value into fuel.
+
+## The bridge
+
+The flag shows your distance to the jump. Reach 400 m before the tank runs dry. Leave some room in the bin for the ten letters that appear at takeoff.
+
+After launch, the meter counts down seven seconds in the air and thirteen underwater. Tap the bubbles that fish blow as you sink. Moving tiles still slows time. Flicking tiles can buy up to five extra seconds in total. Only words banked before the countdown ends score points.
 
 ## Run locally
 

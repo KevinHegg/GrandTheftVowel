@@ -43,6 +43,7 @@ function target(x,z,type,char,y,id=++serial){
  return {id,x,z,type,char,y,hit:false,v:type=='car'?6.5+rnd(id)*2.7:type=='runner'?2.6:0,paint:paints[id%3],bob:0,vx:0}
 }
 function reset(){
+ resetHarbor()
  exitWord();motion=1;state='ready';remaining=CAP;bombReady=true;distance=0;carTime=0;score=0;log=[];clock=0
  Object.assign(car,{x:0,vx:0,speed:0,lean:0,steer:0})
  rack=[...'RA'].map(ch=>({ch}));chosen=[];deck=[];serial=0;spawn=29
@@ -54,14 +55,15 @@ function reset(){
  clearInput();toast('',0);showRack();hud();$('hint').textContent='DRAG TO STEER\nTAP TO FIRE'
 }
 function start(){unlock();if(state==='ready'){state='run';$('hint').textContent=''}}
-const CAP=60, BIN=5, WORD=9
+const CAP=60, BIN=6, WORD=9
 let drag=null,drive=null,bombReady=true,portrait=false,storedDialog=false,cardIndex=0
 const narrow=window.matchMedia('(orientation: portrait)')
 function hud(){
  const level=Math.ceil(remaining)
  $('fuel').textContent=level
- $('gas').style.width=100*remaining/CAP+'%'
- $('fuel').parentElement.classList.toggle('low',level<=12)
+ $('gas').style.width=min(100,100*remaining/(launched()?FLIGHT+DIVE:CAP))+'%'
+ $('fuel').parentElement.classList.toggle('timer',launched())
+ $('fuel').parentElement.classList.toggle('low',level<=(launched()?4:12))
  $('score').textContent=String(score).padStart(4,'0')
  $('bomb').classList.toggle('spent',!bombReady)
  $('bomb').setAttribute('aria-label',bombReady?'Bomb, collect up to three letters':'Bomb empty, bank a word to reload')
@@ -110,11 +112,12 @@ function showRack(){
  finishSlides()
  $('console').classList.remove('burn')
  fillRow($('builder'),chosen,WORD);fillRow($('rack'),rack,BIN)
- $('capacity').textContent='BIN '+rack.length+'/5'
+ $('capacity').textContent='BIN '+rack.length+'/'+BIN
  $('capacity').classList.toggle('full',rack.length===BIN)
- $('tip').textContent=rack.length===BIN?'BIN FULL\nMOVE OR FLICK':rack.length?'TAP TO MOVE\nFLICK FOR FUEL':'SHOOT OR RAM\nA LETTER'
+ $('tip').textContent=rack.length===BIN?'BIN FULL\nMOVE OR FLICK':rack.length?'TAP TO MOVE\n'+(launched()?(extra>=5?'FLICK TO DROP':'FLICK FOR TIME'):'FLICK FOR FUEL'):launched()?'TAP A LETTER':'SHOOT OR RAM\nA LETTER'
  const match=word(),bank=$('bank')
  bank.disabled=!match
+ bank.classList.toggle('long',match.length>7)
  bank.classList.toggle('ready',!!match)
  bank.innerHTML=match?'<span>BANK <b>+'+value()+'</b></span><small>'+match+'</small>':'BANK'
  bank.setAttribute('aria-label',match?'Bank '+match+' for '+value()+' points':'Bank unavailable')
@@ -157,9 +160,10 @@ function showMove(before){
  }
 }
 function fuelTile(t,tiles){
- const added=min(worth(t),CAP-remaining)
+ const added=min(worth(t),launched()?5-extra:CAP-remaining)
+ if(launched())extra+=added
  remaining+=added;tiles.splice(tiles.indexOf(t),1)
- toast(added>0?'+'+Number(added.toFixed(1))+' FUEL':worth(t)?'TANK FULL':'BLANK DISCARDED',950)
+ toast(added>0?'+'+Number(added.toFixed(1))+(launched()?' SEC':' FUEL'):worth(t)?(launched()?'TIME BONUS USED':'TANK FULL'):'BLANK DISCARDED',950)
  if(!chosen.length)exitWord()
  sound(190,720,.24);hud();showRack()
 }
@@ -194,11 +198,12 @@ function dragTile(e,t,b,tiles,el){
   if(state==='run')focusWord()
   b.classList.add('dragging');b.style.transform='translate('+dx+'px,'+dy+'px)'
   const {kind,row,index}=action(ev)
-  const hint={fuel:'RELEASE FOR FUEL',transfer:tiles===rack?'ADD TO WORD':'RETURN TO BIN',sort:'REORDER',full:'ROW FULL',cancel:'CANCEL',tap:'TAP TO MOVE'}
+  const hint={fuel:!worth(t)||launched()&&extra>=5?'RELEASE TO DROP':launched()?'RELEASE FOR TIME':'RELEASE FOR FUEL',transfer:tiles===rack?'ADD TO WORD':'RETURN TO BIN',sort:'REORDER',full:'ROW FULL',cancel:'CANCEL',tap:'TAP TO MOVE'}
   $('tip').textContent=hint[kind]
   b.style.outline=kind==='fuel'?'3px solid #62ffb4':kind==='full'?'3px solid #ff817d':'none'
   for(const item of [...el.children,...dst.children])item.classList.remove('drop')
   if(row&&row.children[index]!==b)row.children[index].classList.add('drop')
+  $('console').dataset.flick=hint.fuel
   $('console').classList.toggle('burn',kind==='fuel')
  }
  b.onpointercancel=b.onlostpointercapture=ev=>{if(drag?.id===ev.pointerId){drag=null;showRack()}}
@@ -214,14 +219,14 @@ function dragTile(e,t,b,tiles,el){
    sound(240,320,.08);showMove(before)
   }else if(kind==='tap'||kind==='transfer')pick(t,index)
   else{
-   if(kind==='full')toast(other===rack?'BIN FULL · FLICK A TILE FOR FUEL':'WORD FULL · BANK OR FLICK')
+   if(kind==='full')toast(other===rack?'BIN FULL · FLICK A TILE':'WORD FULL · BANK OR FLICK')
    showRack()
   }
  }
 }
 function pick(t,index){
  if(portrait||drag||state==='end'||(!rack.includes(t)&&!chosen.includes(t)))return
- if(chosen.includes(t)&&rack.length>=BIN){toast('BIN FULL · FLICK A TILE FOR FUEL');showRack();return}
+ if(chosen.includes(t)&&rack.length>=BIN){toast('BIN FULL · FLICK A TILE');showRack();return}
  if(rack.includes(t)&&chosen.length>=WORD){toast('WORD FULL · BANK OR FLICK');showRack();return}
  const before=takePositions()
  start()
@@ -255,7 +260,7 @@ function closeModal(){$('modal').close()}
 function pause(){
  if($('modal').open||state==='end')return
  const speedButtons=paces.map(([name,rate])=>'<button aria-pressed="'+(rate===pace)+'">'+name+'</button>').join('')
- openModal('<h2>'+ (state==='ready'?'How to play':'Paused')+'</h2><h3>DRIVING SPEED</h3><div class="speeds">'+speedButtons+'</div><p><strong>Drive.</strong> Drag to steer. Pull down to brake. Release to recenter. Watch the crosswalks for chickens and pedestrians. Ram a letter to take it. Rammed vowels score double.</p><p><strong>Shoot.</strong> Tap a target or any lit letter on a neon marquee. The cannon can also aim for you. A bomb grabs up to 3 letters. Bank a word to reload it.</p><p><strong>Spell.</strong> Tap or drag between rows. Arrange 3–9 tiles in WORD to slow time. ★ matches automatically for zero points.</p><p><strong>Fuel.</strong> Flick past WORD for one second per point. A full bin blocks pickups.</p><div class="actions"><button class="cta" id="resume">'+(state==='ready'?'DRIVE':'RESUME')+'</button><button id="retry" class="alt">Restart run</button></div>')
+ openModal('<h2>'+ (state==='ready'?'How to play':'Paused')+'</h2><h3>DRIVING SPEED</h3><div class="speeds">'+speedButtons+'</div><p><strong>Drive.</strong> Drag to steer. Pull down to brake. Release to recenter. Watch the crosswalks for chickens and pedestrians. Ram a letter to take it. Rammed vowels score double.</p><p><strong>Shoot.</strong> Tap a target or any lit letter on a neon marquee. The cannon can also aim for you. A bomb grabs up to 3 letters. Bank a word to reload it.</p><p><strong>Spell.</strong> Tap or drag between rows. Arrange 3–9 tiles in WORD to slow time. ★ matches automatically for zero points.</p><p><strong>Fuel.</strong> Flick past WORD for one second per point. A full bin blocks pickups.</p><p><strong>Jump.</strong> Reach the bridge edge at 400 m. Grab letters in midair and pop fish bubbles underwater. Bank before you hit bottom. Flicks buy up to five extra seconds after takeoff.</p><div class="actions"><button class="cta" id="resume">'+(state==='ready'?'DRIVE':'RESUME')+'</button><button id="retry" class="alt">Restart run</button></div>')
  const controls=document.querySelectorAll('.speeds button')
  controls.forEach((button,i)=>button.onclick=()=>{
   pace=paces[i][1]
@@ -270,13 +275,13 @@ $('modal').oncancel=e=>{e.preventDefault();if(state!=='end')closeModal()}
 document.onvisibilitychange=()=>{if(document.hidden&&state==='run'&&!portrait)pause()}
 function finish(){
  exitWord();state='end';remaining=0;hud();best=max(best,score);try{localStorage.setItem('gtv-best-v1',best)}catch{}
- openModal('<h2>Out of fuel</h2><p><strong>'+score+' points</strong> &nbsp; · &nbsp; Best '+best+'</p><p>'+(log.length?log.map(t=>t.word+' +'+t.pts).join(' &nbsp; '):'Move letters from BIN to WORD, then press Bank.')+'</p><button id="again" class="cta">PLAY AGAIN</button>')
+ openModal('<h2>'+(stage==='dive'?'On the ocean floor':'Out of fuel')+'</h2><p>'+(stage==='dive'?'Bridge cleared · '+(score-launchScore)+' points after takeoff':Math.floor(distance)+' m of '+FINISH+' m')+'</p><p><strong>'+score+' points</strong> &nbsp; · &nbsp; Best '+best+'</p><p>'+(log.length?log.map(t=>t.word+' +'+t.pts).join(' &nbsp; '):'Move letters from BIN to WORD, then press Bank.')+'</p><button id="again" class="cta">PLAY AGAIN</button>')
  $('again').onclick=()=>{closeModal();reset()}
 }
 // A shop sign is one panel with a separate, persistent socket for each bulb.
 const shops=['PIZZA','DINER','TAXI','SURF','CAFE','JAZZ','MOTEL','DISCO','TACOS','VINYL','DONUT','ARCADE']
 function streetLife(){
- while(24+nextShop*32-distance<38){
+ while(24+nextShop*32<BRIDGE-12&&24+nextShop*32-distance<38){
   const i=nextShop++,side=i%2?-1:1,z=24+i*32-distance
   const shop={name:shops[i%shops.length],side,letters:[],theme:i%3}
   for(const ch of shop.name){
@@ -285,7 +290,7 @@ function streetLife(){
    shop.letters.push(t);targets.push(t)
   }
  }
- while(11.1+nextCross*40-distance<38){
+ while(11.1+nextCross*40<BRIDGE-8&&11.1+nextCross*40-distance<38){
   const n=nextCross++
   targets.push(crossing(n,11.1+n*40-distance,drawLetter()))
  }
@@ -298,6 +303,7 @@ function crossing(n,z,ch){
  return t
 }
 function targetPos(t){
+ if(t.float)return floatPos(t)
  if(t.shop)return socket(t)
  let p=proj(t.x,t.z,t.y+t.bob)
  const base=min(22/scale,29)
@@ -310,6 +316,7 @@ function targetPos(t){
  return p
 }
 function visible(t){
+ if(t.float)return !t.hit&&t.age>=0&&targets.includes(t)&&floatPos(t).y>H*.195
  if(t.hit||t.z<=-2.8||t.z>=(t.shop?32:t.cross?33:37))return false
  let p=targetPos(t)
  return p.x>0&&p.x<W&&p.y>0&&p.y<H*.84
@@ -343,8 +350,9 @@ function collect(t,bump=false){
  let double=bump&&'AEIOU'.includes(t.char)
  rack.push({ch:t.char,double});if(!drag)showRack()
  let origin=proj(t.x,t.z)
- if(!t.shop)booms.push({x:p.x,y:t.type==='car'?origin.y-origin.s*.65:p.y,r:max(22,p.r),age:0,type:t.type,paint:t.paint})
- shake=max(shake,.58);sound(128,25,.3,.14,'sawtooth');sound(540,1060,.18,.08)
+ if(!t.shop&&!t.float)booms.push({x:p.x,y:t.type==='car'?origin.y-origin.s*.65:p.y,r:max(22,p.r),age:0,type:t.type,paint:t.paint})
+ if(t.float){sound(420,1220,.15,.09);shake=max(shake,.16)}
+ else{shake=max(shake,.58);sound(128,25,.3,.14,'sawtooth');sound(540,1060,.18,.08)}
  if(!drag)fly(p,rack.length-1)
  if(bump)toast(double?'VOWEL HEIST  ×2':'STOLEN  '+(t.char==='*'?'★':t.char),890)
 }
@@ -383,7 +391,7 @@ function detonation(b){
  }
  c.restore()
 }
-function muzzle(){return proj(car.x,0,landscape?1.8:1.45)}
+function muzzle(){if(launched())return harborMuzzle();return proj(car.x,0,landscape?1.8:1.45)}
 function shoot(a,lock){
  if(!ammo||cool>0||state!=='run'||portrait)return
  if(rack.length>=BIN){toast('BIN FULL · MOVE OR FLICK A TILE',1100);return}
@@ -463,8 +471,8 @@ function drawLetter(){
 }
 function populate(){
  streetLife()
- while(spawn<distance+54){
- let id=++serial,side=id%4<2?1:-1,type=id%3===0?'car':'sign'
+ while(spawn<distance+54&&spawn<FINISH-12){
+ let id=++serial,side=id%4<2?1:-1,type=id%3===0&&spawn<BRIDGE-36?'car':'sign'
  let lane=side*(rnd(id+14)<.52?2.22:3.89)
  targets.push(target(type==='car'?lane:side*6,spawn-distance,type,type==='car'&&id%2?'AEIOU'[Math.floor(Math.random()*5)]:drawLetter(),type==='sign'?(id%2?3.45:4.8):2.45,id))
  spawn+=11+rnd(id+9)*4
@@ -473,7 +481,11 @@ function populate(){
 }
 function physics(dt){
  if(state!=='run'||portrait||$('modal').open)return
- advancePace(dt);remaining-=dt*motion;if(remaining<.000001){finish();return}
+ advancePace(dt)
+ if(!launched()){
+  remaining-=dt*motion
+  if(remaining<.000001){finish();return}
+ }
  cool=max(0,cool-dt);kick=max(0,kick-dt*6);shake=max(0,shake-dt*10);flash=max(0,flash-dt*3)
  if(ammo<6&&(reload-=dt)<=0){ammo++;reload=.34;hud()}
  let steering=Number(keyset.has('d')||keyset.has('arrowright'))-Number(keyset.has('a')||keyset.has('arrowleft'))
@@ -489,6 +501,10 @@ function physics(dt){
  u.vx=clamp(u.vx+force*h,-10,10);u.x+=u.vx*h
  u.lean+=((u.vx/10+force*.007)-u.lean)*(1-Math.exp(-h*9))
  if(abs(u.x)>limit){u.x=Math.sign(u.x)*limit;u.vx*=-.32}
+ if(launched()){
+  advanceHarbor(dt*motion)
+  if(state==='end')return
+ }else{
  distance+=u.speed*travel
  if(abs(force)>23&&u.speed>7)for(let d of [-1,1])streak.push({x:u.x+d*.92,z:0})
  for(let s of streak)s.z-=travel*u.speed
@@ -514,19 +530,24 @@ function physics(dt){
  }
  }
  populate()
+ if(distance>=FINISH)takeOff()
+ else if(stage==='road'&&distance>=BRIDGE){
+  stage='bridge';toast('JUMP IN 80 M · MAKE ROOM FOR LETTERS',1650)
+ }
+ }
  for(let s of shots){
  s.elapsed+=dt;s.x+=s.vx*dt;s.y+=s.vy*dt-4.905*dt*dt;s.vy-=9.81*dt;s.z+=s.vz*dt+(s.fromSpeed-u.speed)*travel
  let t=s.t
  // Correct the lead for braking, a change of time scale and crosswalk motion.
  // The correction grows smoothly to meet the moving letter at impact.
- if(t&&!t.hit){
+ if(t&&!t.hit&&!t.float){
   const p=targetPos(t),k=clamp(s.elapsed/s.duration,0,1)
   const z=t.z*k,ax=car.x*.71+(p.x-W/2)*(8+t.z)/X-roadX(t.z),ay=4.2-(p.y-horizon)*(8+t.z)/F
   s.x=s.origin+(ax-s.origin)*k;s.z=z
   s.y=s.launch+(ay-s.launch)*k+4.905*s.duration*s.duration*k*(1-k)
  }
  if(s.elapsed+dt*.5>=s.duration){
- if(t&&!t.hit&&t.z>-4.5)collect(t)
+ if(t&&!t.hit&&t.z>-4.5&&targets.includes(t))collect(t)
  else{let p=proj(s.x,s.z,s.y);burst(p.x,p.y,'#ffe088',5)}
  s.done=true
  }}
@@ -537,7 +558,11 @@ function physics(dt){
 }
 function render(){
  c.save();if(shake)c.translate(round(2*shake*sin(clock*111)),round(2*shake*cos(clock*97)))
- city()
+ updateRoute()
+ if(launched())paintHarbor()
+ else{
+ if(stage==='bridge')paintBridge()
+ else city()
  for(let s of streak){let a=proj(s.x,s.z),b=proj(s.x,s.z+.15);line(a.x,a.y,b.x,b.y,'#130f24a0',a.s*.17)}
  for(let t of targets.slice().sort((a,b)=>b.z-a.z))if(t.z>-3.8){
   if(t.shop){if(!t.slot&&t.z<32)marquee(t)}
@@ -549,9 +574,14 @@ function render(){
   let r=player.s*(landscape?3.48:2.88)/100
   for(let side of [-1,1]){let x=player.x+side*28*r;disk(x,player.y-17*r,13*r,'#ff24366a');box(x-14*r,player.y-19*r,28*r,4*r,'#ffeff0')}
  }
+ }
  for(let b of booms)detonation(b)
  for(let s of shots){
  let p=proj(s.x,s.z,s.y),m=muzzle()
+ if(launched()){
+  let k=min(1,s.elapsed/s.duration),dest=s.t?targetPos(s.t):p
+  p={x:m.x+(dest.x-m.x)*k,y:m.y+(dest.y-m.y)*k-60*k*(1-k)}
+ }
  line(m.x,m.y,p.x,p.y,'#ffac4844',1.5)
  line(.3*m.x+.7*p.x,.3*m.y+.7*p.y,p.x,p.y,'#ffb32f',3)
  disk(p.x,p.y,5,'#ff5f2f');disk(p.x,p.y,3,'#fffacb')
@@ -559,7 +589,7 @@ function render(){
  if(kick>.5){let a=muzzle();disk(a.x+sin(turret)*12,a.y-cos(turret)*12,(kick-.5)*14,'#ffbd35');disk(a.x+sin(turret)*12,a.y-cos(turret)*12,(kick-.5)*9,'#fff4b5')}
  if(aim){let t=nearest(aim),a=t?targetPos(t):aim,m=muzzle();c.setLineDash([4,4]);line(m.x,m.y,a.x,a.y,'#fff8cd',1.6);c.setLineDash([]);c.strokeStyle=t?'#52ffcf':'#fffceb';c.lineWidth=2;c.beginPath();c.arc(a.x,a.y,(t?a.r:11)+3,0,2*pi);c.stroke()}
  for(let p of fx)box(p.x,p.y,4*p.life+.8,4*p.life+.8,p.color)
- if(flash){c.globalAlpha=flash*.23;box(0,0,W,H,'#ff733c')}
+ if(flash){c.globalAlpha=flash*.23;box(0,0,W,H,stage==='dive'?'#92faff':'#ff733c')}
  c.restore()
 }
 const cards=[
@@ -573,6 +603,8 @@ const cards=[
  ['Fill your tank','Flick a tile past the top of WORD onto the road. Each point buys a second of fuel, up to 60. At zero, the run ends.'],
  ['Bank your points','Bank 3–9 letters. Six, seven, eight and nine letters earn bonuses of 2, 3, 5 and 8 points respectively.'],
  ['Drop a bomb','The pink bomb grabs up to three nearby letters. It only fills empty bin spaces. Bank a word to reload.'],
+ ['Jump the bridge','Reach 400 m before the tank runs dry. Tap the flying letters. Your score, tiles and slow motion carry over.'],
+ ['Fish for letters','Pop letter bubbles as the car sinks. Flick tiles for up to five extra seconds. Bank before the car hits bottom!'],
  ['Full screen','Tap the expand icon beside Sound. On iPhone, use Safari’s Share menu, choose Add to Home Screen, then enable Open as Web App.']
 ]
 function card(delta=0){
@@ -611,9 +643,9 @@ function layout(){
  }
  resize();render()
  if(portrait){
-  $('cover').getContext('2d').drawImage($('logo'),0,0)
+  $('cover').getContext('2d').drawImage($('logo'),0,0,330,140)
   $('mini').getContext('2d').drawImage(canvas,0,0,600,282)
-  $('status').textContent=state==='run'?'GAME PAUSED':state==='end'?'OUT OF FUEL':'READY TO ROLL'
+  $('status').textContent=state==='run'?'GAME PAUSED':state==='end'?(stage==='dive'?'ON THE OCEAN FLOOR':'OUT OF FUEL'):'READY TO ROLL'
   $('resumeText').textContent=state==='run'?'Rotate back to resume your run.':state==='end'?'Rotate to see your score.':'Rotate your phone to start playing.'
  }else if(storedDialog){storedDialog=false;$('modal').showModal()}
 }
