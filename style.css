@@ -170,7 +170,7 @@ footer.tight #tip,footer.tight #hint{display:none}
 #focusMode svg{width:1.18em;height:1.18em}#focusBar{position:absolute;left:0;right:0;bottom:0;height:3px;transform-origin:left;background:#66fbeb}
 @media(max-width:740px){#focusMode,#route{left:31%;font-size:11px;letter-spacing:.5px;padding:6px}}
 @media(max-width:830px) and (orientation:landscape){#console{column-gap:4px;padding-inline:7px}.row{gap:4px}.tag{font-size:11px}}
-@media(orientation:portrait){#dots{gap:6px}#dots i{width:7px;height:7px}#dots .current{width:17px}}
+@media(orientation:portrait){#dots{gap:clamp(3px,1.1vw,6px)}#dots i{width:7px;height:7px}#dots .current{width:17px}}
 @media (prefers-reduced-motion:reduce){.tile{transition:none}}
 
 #console.burn{outline:2px solid #63ffbe}
@@ -236,3 +236,14 @@ dialog.results{padding:0;overflow:hidden;width:min(690px,86vw);max-width:94vw;ma
 #shareStatus:not(:empty){padding-bottom:7px;font-size:15px}
 #shareStatus input{width:90%;user-select:text;-webkit-user-select:text}
 @media(max-height:300px){.brand{width:27dvh}.runCard{grid-template-rows:52dvh auto auto}.results h2{font-size:12px}.runActions{padding-block:7px 10px}}
+
+#challenge{background:#12132d;border:2px solid #9782cf;border-radius:20px;overflow:hidden;padding:0;width:min(91vw,74dvh,490px);max-height:95dvh}
+#challenge::backdrop{background:#0d0925eb}
+#sharedCard{width:100%;height:auto;display:block}
+#playChallenge{background:linear-gradient(#fff195,#ffbe37);color:#1c1033;font:clamp(13px,3.6vw,18px) Heavy;width:90%;height:clamp(40px,7dvh,54px);margin:0 auto 5%;border-radius:12px;box-shadow:0 4px #c24b53}
+@media (orientation:landscape) and (max-height:530px){
+ #challenge{width:min(82vw,140dvh);max-width:85vw;background:linear-gradient(120deg,#191334,#342350)}
+ #challenge[open]{display:flex;align-items:center}
+ #sharedCard{width:60%}
+ #playChallenge{width:33%;margin:auto;font-size:clamp(13px,4dvh,18px);padding:6px 10px;height:auto;min-height:54px}
+}

@@ -2,6 +2,13 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Grand Theft Vowel</title>
+<meta property="og:title" content="Grand Theft Vowel · Can you beat my score?">
+<meta property="og:description" content="Open the scorecard and take your turn on the boulevard.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://kevinhegg.github.io/GrandTheftVowel/challenge.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#16132e">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -10,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="touch-icon.png">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=7.1"></head>
+<link rel="stylesheet" href="style.css?v=8"></head>
 <body>
 <main id="game">
 <div id="scene">
@@ -53,7 +60,7 @@
 <g stroke="#ffe059" stroke-width="6"><path d="M20 131Q0 56 85 22L122 16M103 5l20 11-16 17M270 53q20 75-65 109l-37 6m19 11-20-11 16-17"/></g></svg>
 </div>
 <div id="prompt">
-<div class="buildLine"><small id="status"></small><span id="version">v7.1</span>
+<div class="buildLine"><small id="status"></small><span id="version">v8</span>
 <button id="refresh" type="button" aria-label="Reload latest game version" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 1 0-1 7M20 4v6h-6"/></svg></button></div>
 <h1>Turn to landscape</h1><p id="resumeText"></p></div>
 <section id="guide" aria-label="How to play">
@@ -61,4 +68,8 @@
 <h2 id="cardName"></h2><p id="lesson"></p></div>
 <nav><button id="prev" aria-label="Previous instruction"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div id="dots"></div><button id="next" aria-label="Next instruction"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></nav>
 </section></section>
-<script src="words.js"></script><script src="art.js?v=7.1"></script><script src="harbor.js?v=7.1"></script><script src="letters.js?v=7.1"></script><script src="results.js?v=7.1"></script><script src="game.js?v=7.1"></script><script src="screen.js?v=7.1"></script></body></html>
+<dialog id="challenge" aria-label="Shared scorecard">
+<canvas id="sharedCard" role="img" width="1080" height="1080"></canvas>
+<button id="playChallenge" autofocus>PLAY GRAND THEFT VOWEL</button>
+</dialog>
+<script src="words.js"></script><script src="art.js?v=8"></script><script src="harbor.js?v=8"></script><script src="letters.js?v=8"></script><script src="results.js?v=8"></script><script src="game.js?v=8"></script><script src="screen.js?v=8"></script></body></html>

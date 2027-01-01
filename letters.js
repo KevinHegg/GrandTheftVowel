@@ -1,19 +1,29 @@
 // The transformed letter centers double as touch targets on the painted scenery.
 // Reuse the same entry for each physical bulb as the camera passes a sign.
-const lettering=new Map()
+const lettering=new Map(),letterMetrics=new Map()
 let paintFrame=0
 function streetText(key,name,x,y,size,color,font='Heavy',vertical=false){
  c.save()
  c.font=size+'px '+font;c.textBaseline='middle';c.textAlign='center'
  const m=c.getTransform(),sx=W/canvas.width,sy=H/canvas.height
- const widths=[...name].map(l=>c.measureText(l).width)
+ // Measure once per font and label, then scale the touch boxes as the car moves.
+ const metrics=font+':'+name
+ let widths=letterMetrics.get(metrics)
+ if(!widths){
+  c.font='100px '+font
+  widths=[...name].map(l=>c.measureText(l).width/100)
+  letterMetrics.set(metrics,widths)
+  c.font=size+'px '+font
+ }
+ widths=widths.map(w=>w*size)
  let left=x-widths.reduce((a,b)=>a+b,0)/2
  for(let i=0;i<name.length;i++){
   const dx=vertical?x:left+widths[i]/2,dy=vertical?y+i*size:y
   left+=widths[i]
   const id=key+'-'+i
   let t=lettering.get(id)
-  if(!t){
+  if(name[i]===' ')continue
+  if(!t||t.char!==name[i]){
    t={painted:true,char:name[i],type:'letter',z:9,x:0,v:0,vx:0,hit:false}
    lettering.set(id,t)
   }
@@ -29,9 +39,9 @@ function signUnderFinger(a){
  for(const t of lettering.values()){
   if(t.frame!==paintFrame||!visible(t)||shots.some(s=>s.t===t))continue
   const p=t.point
-  if(abs(a.x-p.x)>max(6/scale,p.width*.62)||abs(a.y-p.y)>max(7/scale,p.height*.63))continue
-  const d=Math.hypot(a.x-p.x,a.y-p.y)
-  if(d<dist){match=t;dist=d}
+  if(abs(a.x-p.x)>max(11/scale,p.width*.7)||abs(a.y-p.y)>max(13/scale,p.height*.77))continue
+  const d=Math.hypot(a.x-p.x,a.y-p.y)/clamp(p.height,8,26)
+  if(d<=dist){match=t;dist=d}
  }
  return match
 }

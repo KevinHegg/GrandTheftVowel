@@ -24,11 +24,7 @@ function takeOff(){
  remaining=FLIGHT+DIVE
  shots=shots.filter(s=>s.t?.jump);targets=[...jumpLetters];streak=[];booms=[]
  // Two arcs with a gap for the player's silhouette. Seed both common letters and a wild.
- const spread=[...'STAE*RINCL']
- for(let i=spread.length-1;i>0;i--){
-  const j=Math.floor(Math.random()*(i+1))
-  ;[spread[i],spread[j]]=[spread[j],spread[i]]
- }
+ const spread=shuffled([ ...shuffled('AEIOU').slice(0,3), ...shuffled('BCDFGHKLMNPRSTVWY').slice(0,6),'*'])
  spread.forEach((ch,i)=>floating(ch,i,'sky'))
  ammo=6;cool=0;hud();if(!drag)showRack()
  toast('');sound(120,760,.65,.09);shake=.52

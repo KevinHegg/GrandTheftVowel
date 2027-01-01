@@ -3,7 +3,7 @@ const page=fs.readFileSync('index.html','utf8')
 const version=page.match(/id="version">v([0-9.]+)</)[1]
 assert.ok(page.includes('game.js?v='+version+'"'))
 const location={href:'https://example.org/GrandTheftVowel/?v=6',replace(url){this.href=url}}
-let ui={}, navigator={}, File=class{constructor(parts,name){this.name=name}}
+let ui={}, navigator={}
 assert.match(fs.readFileSync('index.html','utf8'),/<canvas id="shade"/)
 function mock(){return {style:{},dataset:{},children:[],parentElement:{classList:{toggle(){}}},setAttribute(){},append(t){this.children.push(t)},replaceChildren(){this.children=[]},classList:{toggle(){},remove(){},add(){}},getContext(){return {}},showModal(){this.open=true},close(){this.open=false},setPointerCapture(){},getBoundingClientRect(){return{x:0,y:0,left:0,top:0,width:844,height:390}},offsetHeight:42,offsetWidth:47}}
 let document={getElementById:id=>ui[id]??=mock(),querySelectorAll:()=>[],createElement:mock},window={matchMedia:()=>({matches:false})},innerWidth=844,innerHeight=390
@@ -17,20 +17,30 @@ reset();portrait=true;$('refresh').onclick()
 assert.ok(location.href.startsWith('https://example.org/GrandTheftVowel/?refresh='))
 location.href='unchanged';start();$('refresh').onclick()
 assert.equal(location.href,'unchanged');portrait=false
-reset();start();$('bomb').onclick();assert.equal(rack.length,5);assert.equal(bombReady,false)
+function withTiles(){reset();rack=[...'RA'].map(ch=>({ch}));showRack()}
+for(let i=0;i<30;i++){
+ const last=opening
+ reset()
+ assert.notEqual(last,opening)
+ assert.equal(rack.length+chosen.length,0)
+ assert.ok(words.has(opening))
+ assert.equal(targets.slice(0,3).map(t=>t.char).sort().join(''),[...opening].sort().join(''))
+}
+start();$('bomb').onclick();assert.equal(rack.length,3);assert.equal(bombReady,false)
 let letters=()=>rack.map(t=>t.ch).join('')
-assert.equal(letters(),'RATSO')
+assert.equal([...letters()].sort().join(''),[...opening].sort().join(''))
+rack=[...'RAT'].map(ch=>({ch}));showRack()
 for(let i=0;i<3;i++)pick(rack[0])
 assert.equal(word(),'RAT');assert.equal(check(),true);$('bank').onclick();assert.equal(score,3);assert.ok(bombReady)
 run(2);let prev=remaining;portrait=true;run(7);assert.equal(prev,remaining);portrait=false
 for(let [type,x] of [['car',2.2],['sign',6],['runner',6.62]]){
  reset();start();targets=[target(x,23,type,'U',1.4)];spawn=500
  canvas.onpointerdown(input(200,150));canvas.onpointermove(input(type==='car'?255:350,150))
- run(7.4);assert.equal(rack[2].ch,'U');assert.equal(worth(rack[2]),6);assert.equal(ammo,6)
+ run(7.4);assert.equal(rack[0].ch,'U');assert.equal(worth(rack[0]),6);assert.equal(ammo,6)
  canvas.onpointermove(input(350,250));run(1);assert.ok(car.speed<4)
  canvas.onpointerup(input(350,250));run(1.5);assert.ok(Math.abs(car.x)<.05&&car.speed>15.7);assert.equal(shots.length,0)
 }
-reset();start();targets=[];nextCross=nextShop=999;spawn=900;remaining=25
+withTiles();start();targets=[];nextCross=nextShop=999;spawn=900;remaining=25
 let flick=(b,dy)=>{b.onpointerdown(input(100,80));b.onpointerup(input(100,80+dy))}
 flick($('rack').children[0],-100);assert.equal(remaining,26);assert.equal(letters(),'A')
 pick(rack[0]);flick($('builder').children[0],60);assert.equal(remaining,27);assert.equal(chosen.length,0)
@@ -40,7 +50,7 @@ rack.pop();pick(chosen[0]);assert.equal(letters(),'ABCDER')
 chosen=[...'BUTTERFLY'].map(ch=>({ch}));pick(rack[0]);assert.equal(word(),'BUTTERFLY');assert.equal(letters(),'ABCDER')
 let t=target(0,1,'sign','Z',2);collect(t,true);assert.equal(letters(),'ABCDER');assert.ok(!t.hit)
 run(70);assert.equal(state,'end')
-$('again').onclick();assert.equal(letters(),'RA');assert.equal(remaining,60)
+$('again').onclick();assert.equal(letters(),'');assert.equal(remaining,60)
 assert.equal(words.size,105233)
 assert.equal(resolve('C*T'),'CAT')
 assert.equal(resolve('EL*PHANT'),'ELEPHANT')
@@ -56,10 +66,10 @@ assert.ok($('bank').innerHTML.includes('CAT'));assert.ok($('bank').innerHTML.inc
 run(2);assert.ok(motion<.26);assert.ok(remaining>59.4&&remaining<59.6)
 $('bank').onclick();assert.equal(score,4);assert.equal(log[0].word,'CAT');assert.ok($('bank').disabled)
 run(.8);assert.ok(motion>.995)
-reset();start();targets=[];nextCross=nextShop=999;spawn=999;pick(rack[0]);run(3.5);pick(rack[0]);run(3.5);assert.equal(motion,.25)
+withTiles();start();targets=[];nextCross=nextShop=999;spawn=999;pick(rack[0]);run(3.5);pick(rack[0]);run(3.5);assert.equal(motion,.25)
 run(1.6);assert.ok(motion>.999)
 pick(chosen[0]);run(.3);assert.ok(motion<.26);canvas.onpointerdown(input(30,40));run(1.1);assert.ok(motion>.999)
-reset();let b=$('rack').children[0];b.onpointerdown(input(102,80));b.onpointerup(input(105,30));assert.equal(chosen[0].ch,'R')
+withTiles();let b=$('rack').children[0];b.onpointerdown(input(102,80));b.onpointerup(input(105,30));assert.equal(chosen[0].ch,'R')
 b=$('builder').children[0];b.onpointerdown(input(102,30));b.onpointerup(input(155,80));assert.equal(letters(),'AR')
 for(let raw of ['ELEPHANT','BUTTERFLY','C*T','R*CE','B*TT*RFLY','ZZ*ZZZZZZ']){
  chosen=[...raw].map(ch=>({ch}));showRack()
@@ -72,6 +82,8 @@ for(let rate of [.32,.5,1]){reset();pace=rate;start();targets=[];nextCross=nextS
 
 for(const rate of [.32,.5,1]){
  reset();pace=rate;start()
+ // Put the same marquee in the camera for the duplicate letter test.
+ targets=targets.filter(t=>!t.shop);shops[0]='PIZZA';nextShop=0;streetLife()
  const zz=targets.filter(t=>t.shop&&t.char==='Z')
  assert.equal(zz.length,2)
  for(let z of zz){
@@ -85,7 +97,7 @@ for(const rate of [.32,.5,1]){
  const bird=targets.find(t=>t.type==='chicken'),foot=proj(bird.x,bird.z)
  assert.equal(nearest({...foot,y:foot.y-7}),bird)
  shoot(targetPos(bird));run(.23)
- assert.ok(bird.hit);assert.equal(letters(),'RAO')
+ assert.ok(bird.hit);assert.equal(letters(),bird.char)
  reset();start();run(1.2/rate)
  let pedestrian=targets.find(t=>t.type==='runner')
  assert.ok(pedestrian)
@@ -96,9 +108,9 @@ for(const rate of [.32,.5,1]){
  assert.equal(nearest(a),pedestrian)
  shoot(a);run(.5)
  assert.ok(pedestrian.hit)
- reset();start();run(1.08/rate);assert.ok(rack.some(t=>t.double&&t.ch==='O'))
+ reset();targets[2].char='O';start();run(1.08/rate);assert.ok(rack.some(t=>t.double&&t.ch==='O'))
  reset();start();run(45)
- assert.ok(targets.length<35)
+ assert.ok(targets.length<42)
 }
 console.log('Passed moving chicken, crossing pedestrian, separate Zs, collision, scrolling and cleanup at every pace.')
 
@@ -106,7 +118,7 @@ assert.equal(BIN,6)
 for(const rate of [.32,.5,1]){
  reset();start();pace=rate
  assert.equal($('rack').children.length,6)
- assert.equal($('capacity').textContent,'BIN 2/6')
+ assert.equal($('capacity').textContent,'BIN 0/6')
  let steps=0
  while(stage==='road'&&steps++<100){
   run(1)
@@ -136,7 +148,7 @@ for(const rate of [.32,.5,1]){
 }
 console.log('Passed six slots, bridge approach, midair shots, portrait freeze, slow motion, fish bubbles, time cap, underwater banking, ocean floor and restart.')
 
-reset();start();assert.equal(pool.match(/[AEIOU]/g).length,12)
+withTiles();start();assert.equal(pool.match(/[AEIOU]/g).length,12)
 chosen=[...'CAT'].map(ch=>({ch}));showRack();let savedFuel=remaining
 clearTray('word');assert.equal(chosen.length,0);assert.equal(letters(),'RA')
 clearTray('bin');assert.equal(letters(),'');assert.equal(remaining,savedFuel)
@@ -147,12 +159,12 @@ reset();start();distance=31;targets=[];streetLife()
 let jazz=targets.filter(t=>t.shop?.name==='JAZZ CLUB')
 assert.equal(jazz.map(t=>t.char).join(''),'JAZZCLUB')
 for(let t of jazz.slice(0,4))shoot(targetPos(t))
-run(.24);assert.equal(letters(),'RAJAZZ')
-for(let i=0;i<4;i++)pick(rack[2])
+run(.24);assert.equal(letters(),'JAZZ')
+for(let i=0;i<4;i++)pick(rack[0])
 assert.equal(word(),'JAZZ');$('bank').onclick();assert.equal(score,32)
 assert.ok(runSummary().text.includes('JAZZ'));assert.equal(runSummary().top.pts,32)
 reset();start();pace=.5
-while(distance<FINISH-.06&&state==='run')physics(1/120)
+while(distance<FINISH-.1&&state==='run')physics(1/120)
 assert.equal(stage,'bridge')
 assert.ok(jumpLetters.every(l=>visible(l)&&targets.includes(l)))
 rack=[];showRack()
@@ -168,20 +180,68 @@ run(9);assert.ok(batteryPower()<bright*.5)
 run(6);assert.equal(batteryPower(),0);assert.equal(remaining,0);assert.ok($('modal').innerHTML.includes('SHARE SCORE'))
 assert.ok(playLink.includes('kevinhegg.github.io/GrandTheftVowel/'))
 let sent,copy
-makePostcard=(_,cb)=>cb({})
 navigator.share=async data=>{sent=data}
-navigator.canShare=()=>true
 showResults()
 $('shareScore').onclick()
-assert.equal(sent.url,playLink)
-assert.ok(sent.text.includes('JUMP'))
-assert.equal(sent.files[0].name,'Grand-Theft-Vowel-'+score+'.png')
-navigator.canShare=()=>false
-$('shareScore').onclick()
-assert.equal(sent.files,undefined)
+assert.deepEqual(Object.keys(sent),['url'])
+assert.equal(sharedRun(sent.url).top.word,'JUMP')
+assert.equal(sharedRun(sent.url).score,score)
+assert.equal(sharedRun(sent.url).meters,400)
+assert.equal(sharedRun(playLink),null)
+assert.equal(sharedRun(playLink+'?score=3&words=1&m=12&best=%3Cscript%3E&pts=3'),null)
+assert.equal(sharedRun(playLink+'?score=0&words=0&m=32').score,0)
 navigator.share=null
 navigator.clipboard={writeText:async s=>{copy=s}}
 $('shareScore').onclick()
-assert.ok(copy.includes(playLink)&&copy.includes('JUMP'))
-console.log('Passed separate tray clear and undo, rapid JAZZ, JUMP across takeoff, and share summary.')
+assert.equal(copy,sent.url)
+console.log('Passed empty starts, independent clear and undo, rapid JAZZ, JUMP across takeoff and single scorecard URL.')
+closeModal()
+for(const side of [-1,1])for(const tap of [true,false]){
+ reset();pace=.5;start();bikeSide=side;spawn=nextShop=nextCross=999;targets=[]
+ run(5.6)
+ const bike=targets.find(t=>t.type==='bike')
+ assert.ok(bike&&visible(bike))
+ if(tap)shoot(targetPos(bike))
+ else{
+  canvas.onpointerdown(input(422,205))
+  canvas.onpointermove(input(422+side*57,205))
+ }
+ run(4)
+ assert.ok(bike.hit)
+ assert.equal(rack[0].ch,bike.char)
+ assert.equal(worth(rack[0]),POINTS[bike.char]*(tap?1:2))
+}
+console.log('Passed motorcycle taps and double-value steering catches in both lanes.')
+
+for(const action of ['shoot','ram','one-space']){
+ reset();pace=.5;start();targets=[];spawn=nextShop=nextBike=999;nextCross=2
+ distance=69;car.speed=16.2;streetLife()
+ const cart=targets.filter(t=>t.cart)
+ assert.equal(cart.length,2)
+ cart[0].char='W';cart[1].char='E'
+ run(1.3)
+ if(action==='shoot'){
+  const start=distance
+  for(const t of [cart[1],cart[0]]){
+   const p=targetPos(t)
+   canvas.onpointerdown(input(p.x,p.y));canvas.onpointerup(input(p.x,p.y));run(.62)
+  }
+  assert.equal(distance,start);assert.equal(letters(),'EW')
+  run(1);assert.ok(distance>start)
+ }else{
+  if(action==='one-space')rack=[...'TRAIL'].map(ch=>({ch}))
+  run(1.6)
+  assert.equal(letters(),action==='ram'?'WE':'TRAILW')
+ }
+}
+reset();start();targets=[];spawn=nextCross=nextShop=999
+canvas.width=W;canvas.height=H
+Object.assign(c,{save(){},restore(){},fillText(){},measureText(){return {width:70}},getTransform(){return {a:2,b:0,c:0,d:2,e:150,f:132}}})
+streetText('cart-label','HOT',0,0,10,'white')
+const marker=distance
+for(let x of [136,150,164]){
+ canvas.onpointerdown(input(x,132));canvas.onpointerup(input(x,132));run(.6)
+}
+assert.equal(letters(),'HOT');assert.equal(marker,distance)
+console.log('Passed two grocery cart targets, full and partial catches, and rapid HOT taps.')
 `)

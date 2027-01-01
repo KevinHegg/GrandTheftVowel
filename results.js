@@ -5,13 +5,53 @@ function runSummary(){
  const wordCount=log.length+' word'+(log.length===1?'':'s')
  const text='I scored '+score+' points in Grand Theft Vowel! '+wordCount+' in '+Math.floor(distance)+' m.'+
   (top?' Best word: '+top.word+' (+'+top.pts+').':'')+' Can you beat me?'
- return {top,outcome,wordCount,text,score,best,meters:Math.floor(distance),dive:stage==='dive'}
+ return {top,outcome,count:log.length,wordCount,text,score,best,meters:Math.floor(distance),dive:stage==='dive'}
 }
-// Produce a self-contained score image before the user taps Share. Safari needs
-// the share call itself to happen synchronously during that tap.
-function makePostcard(data,ready){
- const card=document.createElement('canvas')
- if(!card.toBlob)return
+// A single transferable URL. Shared runs are unverified and never affect local records.
+function scoreLink(data){
+ const u=new URL(playLink)
+ u.searchParams.set('score',data.score)
+ u.searchParams.set('words',data.count)
+ u.searchParams.set('m',data.meters)
+ if(data.top){
+  u.searchParams.set('best',data.top.word)
+  u.searchParams.set('pts',data.top.pts)
+ }
+ return u.href
+}
+function sharedRun(href){
+ const q=new URL(href).searchParams
+ const read=(key,max)=>{
+  const s=q.get(key)
+  return /^\d{1,5}$/.test(s)&&+s<=max?+s:null
+ }
+ const score=read('score',99999),count=read('words',999),meters=read('m',FINISH)
+ if([score,count,meters].includes(null))return null
+ const word=q.get('best'),pts=read('pts',score)
+ let top=null
+ if(count){
+  if(!words.has(word)||pts===null)return null
+  top={word,pts}
+ }else if(score)return null
+ return {score,count,meters,top,dive:meters===FINISH,wordCount:count+(count===1?' word':' words')}
+}
+function showChallenge(){
+ const run=sharedRun(location.href)
+ if(!run)return
+ const invite=$('challenge'),card=$('sharedCard')
+ card.setAttribute('aria-label',run.score+' points, '+run.wordCount+', '+run.meters+' meters.'+(run.top?' Best word '+run.top.word+', '+run.top.pts+' points.':''))
+ const paint=()=>makePostcard(run,card)
+ paint()
+ invite.showModal()
+ document.fonts.ready.then(()=>{if(invite.open)paint()})
+ invite.onclose=()=>{
+  const url=new URL(location.href)
+  for(const key of ['score','words','m','best','pts'])url.searchParams.delete(key)
+  history.replaceState(null,'',url.href)
+ }
+ $('playChallenge').onclick=()=>invite.close()
+}
+function makePostcard(data,card){
  card.width=1080;card.height=1080
  const prev=c
  try{
@@ -39,10 +79,10 @@ function makePostcard(data,ready){
    fish({x:103,y:815},1,3.4,0,0)
    fish({x:975,y:815},-1,3.4,0,1)
   }
-  txt('CAN YOU BEAT ME?',540,955,42,'#ff81ac')
-  txt(playLink,540,1022,37,'#fffde9','Bar')
+  txt('CAN YOU BEAT ME?',540,967,57,'#ff81ac')
+
  }finally{c=prev}
- card.toBlob(blob=>{if(blob)ready(blob)},'image/png')
+
 }
 function showResults(){
  const data=runSummary(),m=$('modal')
@@ -60,25 +100,19 @@ function showResults(){
  $('again').onclick=()=>{closeModal();reset()}
  if($('logo').toDataURL)m.style.setProperty('--brand','url('+$('logo').toDataURL()+')')
  const status=$('shareStatus'),btn=$('shareScore')
- let picture
- makePostcard(data,blob=>{
-  if(typeof File!=='undefined')picture=new File([blob],'Grand-Theft-Vowel-'+data.score+'.png',{type:'image/png'})
- })
+ const message=scoreLink(data)
  btn.onclick=async()=>{
-  const message=data.text+' '+playLink
   if(navigator.share){
    try{
-    const payload={title:'Grand Theft Vowel',text:data.text,url:playLink}
-    if(picture&&navigator.canShare?.({...payload,files:[picture]}))payload.files=[picture]
-    await navigator.share(payload)
+    await navigator.share({url:message})
     return
    }catch(err){if(err.name==='AbortError')return}
   }
   try{
    await navigator.clipboard.writeText(message)
-   status.textContent='Score and game link copied'
+   status.textContent='Scorecard link copied'
   }catch{
-   status.innerHTML='<input aria-label="Score and game link" readonly>'
+   status.innerHTML='<input aria-label="Scorecard link" readonly>'
    const field=status.firstChild;field.value=message;field.select()
   }
  }

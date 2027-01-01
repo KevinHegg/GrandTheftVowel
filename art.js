@@ -52,7 +52,12 @@ function blocks(){
  box(0,h-49,120,49,'#1a1434');box(0,h-48,120,2,neon)
 
  for(let j=0;j<120;j+=8)box(j,h-31,8,5,j%16==0?neon:'#67265f')
- for(let j=4;j<119;j+=19){box(j,h-24,16,20,grad(h-24,h-4,'#452759',i%2?'#ff4782':'#268697'));box(j+1,h-22,14,1,neon);box(j+9,h-24,1,20,'#251538')}
+ for(let j=4;j<119;j+=19){box(j,h-24,16,20,grad(h-24,h-4,'#452759',i%2?'#ff4782':'#268697'));box(j+1,h-22,14,1,neon);box(j+9,h-24,1,20,'#251538')
+  // Glass highlights, counter trim and merchandise silhouettes.
+  poly('#fff6c632',j+1,h-21,j+5,h-21,j+1,h-14)
+  box(j,h-8,16,1,neon);box(j,h-5,16,2,'#271733')
+  for(let l=1;l<13;l+=4)box(j+l,h-8-(l+i)%4,2,(l+i)%4,'#522458')
+ }
  })
  facades.push(front)
  }}
@@ -127,10 +132,11 @@ function building(d,z,i,n){
   box(start,a.y-3.5*r,len,r*.1,i%2?'#ff449b':'#41e5ed')
   for(let j=0;j<19&&j*r*.41<len;j++)disk(a.x+d*(j+.5)*r*.41,a.y-3.04*r,max(1,r*.07),'#fff895')
  }
- let count=clamp(round(abs(a.x-b.x)/2.5),2,60)
+ let count=clamp(round(abs(a.x-b.x)/1.65),2,96)
  for(let j=0;j<count;j++){
  let p=proj(d*8.35,z+j*10/count),q=proj(d*8.35,z+(j+1)*10/count)
- c.drawImage(f,(d==1?count-j-1:j)*120/count,0,120/count,f.height,Math.floor(min(p.x,q.x)),round(p.y-h*p.s),Math.ceil(abs(q.x-p.x))+1,round(p.s*h)+1)
+ const px=canvas.width/W,left=Math.floor(min(p.x,q.x)*px)/px,right=Math.ceil(max(p.x,q.x)*px)/px
+ c.drawImage(f,(d==1?count-j-1:j)*120/count,0,120/count,f.height,left,p.y-h*p.s,right-left+.2/px,p.s*h+1)
  }
  // Draw shop lettering as one crisp run across the face, without slicing glyphs.
  if(z<36&&abs(a.x-b.x)>14){
@@ -138,8 +144,8 @@ function building(d,z,i,n){
   c.save()
   c.translate((a.x+b.x)/2,mid.y)
   c.transform(1,d*F*(4.2-38/12)/(8.35*X),0,1,0,0)
-  const name=['ARCADE','MOTEL','PIZZA','CLUB','DINER','TURBO','HOTEL','DISCO','TACOS'][i]
-  streetText("shop"+d+"/"+n,name,0,0,min(mid.s*1.22,width/(name.length*.83)),['#29f3ef','#ff4399','#ffad3c'][i%3])
+  const name=facadeNames[i]
+  streetText("shop"+d+"/"+n,name,0,0,min(mid.s*1.36,width/(name.length*.81)),['#29f3ef','#ff4399','#ffad3c'][i%3])
   c.restore()
  }
  if(i%3==1&&z<35){
@@ -174,6 +180,12 @@ function lamp(d,z){
  box(a.x-r*.055,b.y,.11*r+1,5.8*r,'#251732');line(a.x,b.y+.52*r,b.x,b.y,'#291635',max(1,r*.1))
  box(b.x-r*.44,b.y-r*.12,r*.88,r*.19,'#39224d');box(b.x-r*.36,b.y+.065*r,r*.7,r*.1,'#fff895')
  disk(b.x,b.y+.15*r,r*.48,'#ffd06b26')
+ if(z<20){
+  const pool=proj(4.82*d,z)
+  c.fillStyle='#ffb05f1a';c.beginPath();c.ellipse(pool.x,pool.y,r*.95,r*.21,0,0,pi*2);c.fill()
+  box(a.x-r*.11,a.y-.53*r,r*.22+1,.53*r,'#231833')
+  box(a.x-r*.11,a.y-.48*r,r*.22+1,.09*r,'#f8a753')
+ }
 }
 // Draw the street in ten-metre sections, back to front.
 function stripes(z){
@@ -197,7 +209,7 @@ function kiosk(d,z,variant,n){
  box(4,-23,5,4,'#fffe95');box(5,-24,3,1,red)
  box(-14,-24,9,6,'#ff7140');box(-14,-24,9,1,sun)
  box(-12,-27,4,3,'#ffe59f')
- streetText('stand'+d+'/'+n,variant?'TACOS':'SODA',0,-11,8,ink,'Bar')
+ streetText('stand'+d+'/'+n,variant?'HOT':'SODA',0,-11,9,ink,'Bar')
  poly(ink,-20,-31,-5,-42,6,-42,20,-31,20,-27,-20,-27)
  for(let i=0;i<7;i++){
   let x=-19+i*5.5,col=i%2?sun:red
@@ -282,7 +294,7 @@ function city(){
     if(pier>=5&&pier<12){
      waterfront(d,z,n)
      if(pier===9)wheel(d,z+6)
-    }else building(d,z,((n+1000)*7+d*2+2)%9,n)
+    }else building(d,z,((n+1000)*7+d*2+2+streetOffset)%9,n)
    }
    if(n%2===0&&z+5>-4)palm(d,z+5,n+100)
    if((n+d)%4===0&&z+4>-3)kiosk(d,z+4,(n+1)%8<4,n)
@@ -410,12 +422,110 @@ function chicken(p,phase,face){
  box(-8,-11+flap,9,4,'#dd915d');box(-9,-13+flap,9,4,'#fff');box(-6,-10+flap,7,2,'#ffe3ac')
  c.restore()
 }
+// Rear view. The rider leans with the lane change. The jacket is the target.
+function courier(t,p,a){
+ const u=a.u,k='#140f29',sun='#ffdb52',coral='#ff405c',ice='#a1ffff'
+ c.save();c.translate(p.x,p.y);c.scale(u,u)
+ c.fillStyle='#160f2b93';c.beginPath();c.ellipse(0,0,19,3,0,0,pi*2);c.fill()
+ if(t.v>18){
+  for(let d of [-1,1]){
+   poly('#ff637990',d*7,-7,d*10,-8,d*14,21)
+   line(d*9,-7,d*12,11,ice,1)
+  }
+ }
+ c.rotate(t.lean)
+ box(-5,-14,10,15,k);box(-3,-11,6,9,'#49355b')
+ for(let i=0;i<3;i++)box(-2,-10+i*3+round(t.age*42)%3,4,1,k)
+ for(let d of [-1,1]){
+  line(d*7,-25,d*12,-13,k,6)
+  line(d*8,-23,d*12,-13,'#4d4d8e',3)
+  box(d*12-3,-13,6,4,k);box(d*12-2,-12,5,1,ice)
+  line(d*7,-18,d*9,-7,k,6);disk(d*9,-7,2.8,'#c0d9e4');disk(d*9,-7,1.6,k)
+  line(d*15,-32,d*19,-40,k,1.7)
+  box(d*19-3,-42,6,4,k);box(d*19-2,-41,4,2,ice)
+  line(d*9,-37,d*16,-30,k,8);line(d*9,-37,d*16,-30,coral,5)
+  box(d*16-3,-31,6,5,k)
+ }
+ poly(k,-12,-23,12,-23,7,-11,-7,-11)
+ box(-9,-20,18,6,coral);box(-7,-19,14,2,'#ffedac')
+ box(-6,-14,12,2,'#ffe2b1')
+ // Glossy full-face helmet with a central racing stripe.
+ disk(0,-51,11,k);disk(0,-52,9,coral)
+ box(-3,-61,6,13,sun);box(-1,-61,2,12,'#fffcbe')
+ box(-10,-54,20,7,k);box(-8,-53,16,4,'#4689b0')
+ box(-7,-53,7,1,ice);box(5,-53,2,3,ice)
+ box(-13,-46,26,24,k);box(-11,-44,22,20,'#ff9c36')
+ box(-11,-44,22,18,sun);box(-10,-44,20,2,'#fffac1')
+ txt(t.char,-2,-34,18,k)
+ txt(POINTS[t.char],7,-29,7,k,'Bar')
+ c.restore()
+}
+function skateboarder(p,phase,dir){
+ const k='#1a1031',shirt='#5dffaf',skin='#d9875e'
+ c.save();c.translate(round(p.x),round(p.y));c.scale(dir*p.s/18,p.s/18)
+ box(-13,0,26,2,'#21123466')
+ for(const x of [-7,7]){disk(x,-1,2,k);disk(x,-1,1,'#ffcc52')}
+ box(-11,-5,22,3,k);box(-12,-5,24,1,'#f54889');box(11,-6,3,2,k)
+ const kick=sin(phase*.52)
+ line(0,-14,6,-7,k,4);line(-2,-14,-6-3*kick,-7,k,4)
+ box(3,-8,7,3,'#f9e8ba');box(-8-3*kick,-8,6,3,'#f9e8ba')
+ c.translate(0,round(abs(kick)*2))
+ line(0,-19,10,-19+3*kick,k,3);disk(11,-19+3*kick,2,skin)
+ poly(k,-6,-13,0,-24,7,-24,4,-12)
+ poly(shirt,-5,-14,0,-23,6,-23,3,-14)
+ line(0,-21,-9,-18-3*kick,shirt,3);disk(-10,-18-3*kick,2,skin)
+ box(0,-30,9,7,skin);box(6,-28,2,2,k)
+ box(-2,-33,10,6,k);box(-3,-33,11,4,'#ff5757');box(-1,-30,13,2,'#ffe175')
+ c.restore()
+}
+
+function groceries(t){
+ const p=proj(t.x,t.z),a=targetPos(t),u=a.u,d=Math.sign(t.cross),ink='#161432',chrome='#95f9ef'
+ c.save();c.translate(p.x,p.y);c.scale(u,u)
+ c.fillStyle='#20163472';c.beginPath();c.ellipse(0,0,27,2,0,0,pi*2);c.fill()
+ for(let x of [-15,15]){
+  disk(x,-3,4,ink);disk(x,-3,2,'#d3ffff')
+  line(x,-3,x+1.9*cos(t.step*2),-3+1.9*sin(t.step*2),'#884085',1.1)
+ }
+ c.translate(0,-sin(t.step)*.72)
+ for(const [col,w] of [[ink,5],[chrome,2]]){
+  line(-31*d,-27,-24*d,-27,col,w);line(-24*d,-27,-15*d,-7,col,w)
+  line(-15*d,-7,19*d,-7,col,w)
+ }
+ line(-33*d,-27,-25*d,-27,'#ff5575',4)
+ poly(ink,-24,-24,24,-24,19,-9,-18,-9)
+ poly('#315479',-22,-22,22,-22,17,-11,-17,-11)
+ // Bag, fruit, and a baguette poke up above a chrome wire basket.
+ box(-16,-27,13,13,'#ef9f45');box(-15,-27,3,12,'#ffd07c')
+ line(-11,-21,-17,-34,'#ffcb63',5)
+ for(let y of [-25,-29,-32])line(-16,y,-14,y-1,'#fd9253',1.5)
+ disk(-2,-21,5,'#ff4862');disk(6,-20,5,'#fcab35')
+ disk(13,-24,6,'#1ca878');disk(16,-27,4,'#91ef57')
+ line(-1,-25,1,-28,'#98ec70',2)
+ for(let x=-20;x<=20;x+=5)line(x,-22,x*.8,-10,chrome,1)
+ for(let i=0;i<3;i++)line(-22+2*i,-21+5*i,22-2*i,-21+5*i,chrome,1)
+ box(-24,-24,48,3,ink);box(-23,-23,46,1,'#fff6c4')
+ for(const tile of t.cart)if(!tile.hit){
+  const x=tile.slot?13:-13
+  box(x-13,-47,26,26,ink);box(x-11,-45,22,22,'#ed7945')
+  box(x-11,-45,22,20,'#fff2bd');box(x-11,-45,22,2,'#fffced')
+  txt(tile.char==='*'?'★':tile.char,x-2,-35,17,ink)
+  txt(POINTS[tile.char],x+7,-28,8,ink,'Bar')
+ }
+ c.restore()
+}
 function board(t){
+ if(t.cart){
+  if(!t.slot&&t.cart.some(l=>!l.hit))groceries(t)
+  return
+ }
  if(t.hit)return;let p=proj(t.x,t.z),a=targetPos(t),r=a.r
+ if(t.type==='bike'){courier(t,p,a);return}
  if(t.type=='car') vehicle(p,t.paint,0,false,t.id)
  if(t.cross){
   const body={...p,s:a.body},dir=Math.sign(t.cross)
   if(t.type==='chicken')chicken(body,t.step,dir)
+  else if(t.type==='skater')skateboarder(body,t.step,dir)
   else walker(body,t.step,t.id+3,dir)
  }else if(t.type==='runner')walker({...p,s:max(p.s,r*1.9)},clock*6+t.x,t.id+3,t.x>0?-1:1)
  if(r<2)return
