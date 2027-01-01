@@ -647,6 +647,14 @@ $('guide').onpointerup=e=>{
  let dx=e.clientX-swipe.x;swipe=null;if(abs(dx)>28)card(dx<0?1:-1)
 }
 $('guide').onpointercancel=()=>{swipe=null}
+// A Home Screen launch can resume an old page. Only offer reload before a run.
+$('refresh').onclick=()=>{
+ if(!portrait||state!=='ready')return
+ const url=new URL(location.href)
+ url.searchParams.delete('v')
+ url.searchParams.set('refresh',Date.now())
+ location.replace(url.href)
+}
 let previous=performance.now(),acc=0,lastSecond=-1
 function layout(){
  const next=narrow.matches
@@ -667,6 +675,7 @@ function layout(){
  if(portrait){
   $('cover').getContext('2d').drawImage($('logo'),0,0,330,140)
   $('mini').getContext('2d').drawImage(canvas,0,0,600,282)
+  $('refresh').hidden=state!=='ready'
   $('status').textContent=state==='run'?'GAME PAUSED':state==='end'?(stage==='dive'?'BATTERY EMPTY':'OUT OF FUEL'):'READY TO ROLL'
   $('resumeText').textContent=state==='run'?'Rotate back to resume your run.':state==='end'?'Rotate to see your score.':'Rotate your phone to start playing.'
  }else if(storedDialog){storedDialog=false;$('modal').showModal()}

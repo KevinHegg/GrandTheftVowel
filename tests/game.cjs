@@ -1,4 +1,8 @@
 const fs=require('fs'), assert=require('node:assert/strict')
+const page=fs.readFileSync('index.html','utf8')
+const version=page.match(/id="version">v([0-9.]+)</)[1]
+assert.ok(page.includes('game.js?v='+version+'"'))
+const location={href:'https://example.org/GrandTheftVowel/?v=6',replace(url){this.href=url}}
 let ui={}, navigator={}, File=class{constructor(parts,name){this.name=name}}
 assert.match(fs.readFileSync('index.html','utf8'),/<canvas id="shade"/)
 function mock(){return {style:{},dataset:{},children:[],parentElement:{classList:{toggle(){}}},setAttribute(){},append(t){this.children.push(t)},replaceChildren(){this.children=[]},classList:{toggle(){},remove(){},add(){}},getContext(){return {}},showModal(){this.open=true},close(){this.open=false},setPointerCapture(){},getBoundingClientRect(){return{x:0,y:0,left:0,top:0,width:844,height:390}},offsetHeight:42,offsetWidth:47}}
@@ -9,6 +13,10 @@ $('rack').getBoundingClientRect=()=>({left:80,top:60,bottom:102,right:330,width:
 fly=()=>{};on=false;W=844;H=390;F=245;X=346;horizon=150;scale=1
 function run(t){for(let i=0;i<Math.round(120*t);i++)physics(1/120)}
 function input(x,y,id=1){return {clientX:x,clientY:y,pointerId:id,preventDefault(){}}}
+reset();portrait=true;$('refresh').onclick()
+assert.ok(location.href.startsWith('https://example.org/GrandTheftVowel/?refresh='))
+location.href='unchanged';start();$('refresh').onclick()
+assert.equal(location.href,'unchanged');portrait=false
 reset();start();$('bomb').onclick();assert.equal(rack.length,5);assert.equal(bombReady,false)
 let letters=()=>rack.map(t=>t.ch).join('')
 assert.equal(letters(),'RATSO')

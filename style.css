@@ -70,6 +70,10 @@ dialog{max-width:min(92%,600px);padding:18px 22px;overflow-y:auto}dialog p{font-
 #mini{width:100%;height:100%;display:block;border-radius:6% / 12%;image-rendering:auto}
 .turn{width:100%;height:100%;position:absolute;filter:drop-shadow(0 3px #ac375d)}
 #prompt{text-align:center;z-index:1}
+.buildLine{display:flex;align-items:center;justify-content:center;gap:10px}
+#version{color:#9affea;background:#181535;border:1px solid #619dba;border-radius:6px;letter-spacing:.6px;padding:1px 8px 2px;font:clamp(15px,2dvh,20px)/1.15 Bar}
+#refresh{width:44px;height:44px;margin:-10px -10px -10px -11px;color:#9affea}
+#refresh svg{width:21px;height:21px}
 #status,.kicker{letter-spacing:2px;font:clamp(13px,1.9dvh,18px) Bar;color:#ffdd63;letter-spacing:2px}
 h1{font:italic clamp(23px,min(7.2vw,4.7dvh),44px)/1.1 Heavy;text-transform:uppercase;letter-spacing:-1px;text-shadow:0 4px #331342;margin:5px 0 8px}
 #prompt p,#lesson{font:clamp(15px,2.05dvh,20px)/1.4 system-ui,sans-serif;margin:0;color:#ede6fc}
